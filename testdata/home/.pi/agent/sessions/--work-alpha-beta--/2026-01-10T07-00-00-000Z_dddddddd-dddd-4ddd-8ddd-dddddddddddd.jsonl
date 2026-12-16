@@ -1,0 +1,2 @@
+{"type":"session","version":3,"id":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","timestamp":"2026-01-10T07:00:00.000Z","cwd":"/work/alpha-beta"}
+{"type":"message","id":"q1","parentId":null,"timestamp":"2026-01-10T07:00:01.000Z","message":{"role":"user","content":"Pi session in hyphenated beta"}}

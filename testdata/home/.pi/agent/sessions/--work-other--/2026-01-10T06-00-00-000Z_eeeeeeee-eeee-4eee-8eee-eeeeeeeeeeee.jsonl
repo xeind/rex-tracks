@@ -1,0 +1,2 @@
+{"type":"session","version":3,"id":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee","timestamp":"2026-01-10T06:00:00.000Z","cwd":"/work/other"}
+{"type":"message","id":"r1","parentId":null,"timestamp":"2026-01-10T06:00:01.000Z","message":{"role":"user","content":"Pi other folder session"}}

@@ -1,0 +1,5 @@
+this line is not JSON
+{"type":"user","cwd":"/work/alpha","isSidechain":false,"isMeta":true,"message":{"role":"user","content":"Caveat: synthetic local command notice"}}
+{"type":"user","cwd":"/work/alpha","isSidechain":false,"timestamp":"2026-01-10T11:00:00.000Z","message":{"role":"user","content":[{"type":"text","text":"Write synthetic tests\n   for the   parser"}]}}
+{"type":"assistant","cwd":"/work/alpha","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":"Done."}]}}
+{"type":"last-prompt","lastPrompt":null,"sessionId":"22222222-2222-4222-8222-222222222222"}

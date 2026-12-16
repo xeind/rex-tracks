@@ -1,0 +1,162 @@
+-- rex-tracks: list the recent coding-agent sessions of the focused pane's
+-- folder, newest first, and reopen the one you pick in a new split.
+--
+-- The action reads the pane's folder, runs the rex-tracks program to list
+-- the sessions, shows them with rex.ui.pick, and on a pick runs
+-- `rex-tracks open`, which validates the session ID, builds the resume
+-- command, finds rex, and runs `rex split`. This file never looks for rex
+-- and never builds a shell string: it passes the program an argv.
+local M = {}
+
+local terminal = "com.superlogical.terminal"
+
+-- The protocol this plugin needs from the program: `rex-tracks protocol`
+-- prints the one the binary speaks. A binary built before the plugin was
+-- updated rejects the flags it does not know, so setup warns.
+local protocol = 2
+
+-- Every option, with its default.
+local defaults = {
+  -- Absolute path of the rex-tracks binary. Empty looks it up on PATH, which on the Rex server is /usr/bin:/bin:/usr/sbin:/sbin on a Mac and holds no rex-tracks.
+  binary = "",
+  -- Key to bind, or false to bind nothing.
+  key = false,
+  -- Most sessions to list.
+  limit = 20,
+  -- Where the new pane goes, relative to the focused one: "right", "left", "above", or "below".
+  split_direction = "right",
+  -- Agents to list, in any order. This build reads "claude" and "pi".
+  agents = { "claude", "pi" },
+}
+
+local split_directions = { right = true, left = true, above = true, below = true }
+
+-- The longest title the picker shows, in characters.
+local title_width = 80
+
+-- cut returns s cut to at most width characters, with "..." at the cut.
+-- It counts UTF-8 characters, not bytes, so it never splits one.
+local function cut(s, width)
+  s = s:gsub("%s+", " ")
+  local chars, i = 0, 1
+  while i <= #s do
+    local b = s:byte(i)
+    if b < 0x80 or b >= 0xC0 then
+      chars = chars + 1
+      if chars > width then return s:sub(1, i - 1) .. "..." end
+    end
+    i = i + 1
+  end
+  return s
+end
+
+-- age says how long ago unix time then was, as "5m ago".
+local function age(now, then_)
+  local s = now - then_
+  if s < 60 then return "just now" end
+  if s < 3600 then return string.format("%dm ago", math.floor(s / 60)) end
+  if s < 86400 then return string.format("%dh ago", math.floor(s / 3600)) end
+  if s < 30 * 86400 then return string.format("%dd ago", math.floor(s / 86400)) end
+  return string.format("%dmo ago", math.floor(s / (30 * 86400)))
+end
+
+local function binary(opts)
+  return opts.binary ~= "" and opts.binary or "rex-tracks"
+end
+
+function M.setup(user)
+  local opts = {}
+  for k, v in pairs(defaults) do opts[k] = v end
+  for k, v in pairs(user or {}) do
+    if defaults[k] == nil then error("rex-tracks: unknown option " .. tostring(k), 0) end
+    opts[k] = v
+  end
+  if not split_directions[opts.split_direction] then
+    error("rex-tracks: split_direction must be \"right\", \"left\", \"above\", or \"below\"", 0)
+  end
+  if type(opts.limit) ~= "number" or opts.limit < 1 or opts.limit ~= math.floor(opts.limit) then
+    error("rex-tracks: limit must be a whole number of at least 1", 0)
+  end
+  if type(opts.agents) ~= "table" or #opts.agents == 0 then
+    error("rex-tracks: agents must be a list of at least one name", 0)
+  end
+  -- A binary older than the plugin fails on flags it does not know, with
+  -- no hint why. Say it once, when the config loads. Without an absolute
+  -- binary the PATH here may not be the one the runs see, so nothing is
+  -- checked.
+  if opts.binary ~= "" then
+    local ok, r = pcall(rex.exec, { opts.binary, "protocol" }, { timeout = 2 })
+    local have = ok and r and r.ok and tonumber((r.stdout or ""):match("%d+"))
+    if not have or have < protocol then
+      rex.log("warn", string.format("Tracks: %s speaks protocol %s and the plugin needs %d; build it again",
+        opts.binary, have and tostring(have) or "none", protocol))
+    end
+  end
+
+  rex.action{
+    name = "rex_tracks",
+    title = "Tracks: Resume a Session",
+    keywords = "resume session agent claude pi history",
+    run = function(ctx)
+      if not ctx.block_id then error("Tracks: no focused pane", 0) end
+      local target = { session_id = ctx.session_id, block_id = ctx.block_id }
+      local pwd, err = rex.block.call(terminal, "pwd", target)
+      if not pwd or not pwd.pwd or pwd.pwd == "" then
+        error("Tracks: the pane has no folder: " .. tostring(err), 0)
+      end
+
+      local r
+      r, err = rex.exec({ binary(opts), "list", "--cwd", pwd.pwd, "--limit", tostring(opts.limit),
+                          "--agents", table.concat(opts.agents, ",") }, { timeout = 10 })
+      if not r then error("Tracks: " .. tostring(err), 0) end
+      if not r.ok then
+        error("Tracks: " .. (r.stderr ~= "" and r.stderr or ("exit " .. tostring(r.code))), 0)
+      end
+      local rows = rex.json.decode(r.stdout)
+      if #rows == 0 then
+        rex.log("info", "Tracks: no sessions for " .. pwd.pwd)
+        return { sessions = 0 }
+      end
+
+      local now = os.time()
+      local items, by_id = {}, {}
+      for _, row in ipairs(rows) do
+        by_id[row.id] = row
+        items[#items + 1] = {
+          id = row.id,
+          title = cut(row.title, title_width),
+          subtitle = row.agent .. " \194\183 " .. age(now, row.updated_unix),
+          icon = "terminal",
+        }
+      end
+      local pick
+      pick, err = rex.ui.pick{ title = "Tracks: Resume a Session", items = items }
+      -- A list closed without a pick is no error; an app that cannot show
+      -- one is.
+      if not pick then
+        if err == nil or err == "cancelled" or err == "timeout" then return { sessions = #rows } end
+        error("Tracks: no app showed the list: " .. tostring(err), 0)
+      end
+      local row = by_id[pick]
+      if not row then error("Tracks: unknown pick", 0) end
+
+      -- An argv, never a shell string. The program checks the ID, builds
+      -- the resume command from the agent, and runs rex split.
+      local s
+      s, err = rex.exec({ binary(opts), "open", "--session", ctx.session_id, "--block", ctx.block_id,
+                          "--cwd", row.cwd, "--agent", row.agent, "--id", row.id,
+                          "--split", opts.split_direction }, { timeout = 10 })
+      if not s then error("Tracks: " .. tostring(err), 0) end
+      if not s.ok then
+        error("Tracks: " .. (s.stderr ~= "" and s.stderr or ("exit " .. tostring(s.code))), 0)
+      end
+      return { resumed = row.id, agent = row.agent }
+    end,
+  }
+
+  if opts.key then
+    rex.bind(opts.key, "rex_tracks")
+  end
+end
+
+return M

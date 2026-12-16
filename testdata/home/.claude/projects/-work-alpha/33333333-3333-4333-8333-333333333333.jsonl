@@ -1,0 +1,2 @@
+{"type":"user","cwd":"/work/alpha","isSidechain":true,"message":{"role":"user","content":"Subagent prompt that a list must hide"}}
+{"type":"assistant","cwd":"/work/alpha","isSidechain":true,"message":{"role":"assistant","content":"Subagent reply"}}

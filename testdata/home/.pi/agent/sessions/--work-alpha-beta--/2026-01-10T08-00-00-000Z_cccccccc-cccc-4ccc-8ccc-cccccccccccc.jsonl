@@ -1,0 +1,2 @@
+{"type":"session","version":3,"id":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","timestamp":"2026-01-10T08:00:00.000Z","cwd":"/work/alpha/beta"}
+{"type":"message","id":"p1","parentId":null,"timestamp":"2026-01-10T08:00:01.000Z","message":{"role":"user","content":"Pi session in nested beta"}}

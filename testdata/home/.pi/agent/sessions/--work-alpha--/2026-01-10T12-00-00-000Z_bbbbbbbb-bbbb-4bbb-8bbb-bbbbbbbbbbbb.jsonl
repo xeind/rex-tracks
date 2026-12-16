@@ -1,0 +1,3 @@
+{"type":"session","version":3,"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","timestamp":"2026-01-10T12:00:00.000Z","cwd":"/work/alpha"}
+{"type":"message","id":"n1","parentId":null,"timestamp":"2026-01-10T12:00:01.000Z","message":{"role":"system","content":"Synthetic system text"}}
+{"type":"message","id":"n2","parentId":"n1","timestamp":"2026-01-10T12:00:02.000Z","message":{"role":"user","content":"Explain the build script"}}
