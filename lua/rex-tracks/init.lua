@@ -100,13 +100,24 @@ function M.setup(user)
     run = function(ctx)
       if not ctx.block_id then error("Tracks: no focused pane", 0) end
       local target = { session_id = ctx.session_id, block_id = ctx.block_id }
+      -- pwd holds only what the pane's program reported, so it is empty in
+      -- a pane that runs an agent without a shell. process reads the folder
+      -- of the program itself.
+      local cwd
       local pwd, err = rex.block.call(terminal, "pwd", target)
-      if not pwd or not pwd.pwd or pwd.pwd == "" then
+      if pwd and pwd.pwd and pwd.pwd ~= "" then
+        cwd = pwd.pwd
+      else
+        local p
+        p, err = rex.block.call(terminal, "process", target)
+        cwd = p and ((p.foreground and p.foreground.cwd) or (p.child and p.child.cwd))
+      end
+      if not cwd or cwd == "" then
         error("Tracks: the pane has no folder: " .. tostring(err), 0)
       end
 
       local r
-      r, err = rex.exec({ binary(opts), "list", "--cwd", pwd.pwd, "--limit", tostring(opts.limit),
+      r, err = rex.exec({ binary(opts), "list", "--cwd", cwd, "--limit", tostring(opts.limit),
                           "--agents", table.concat(opts.agents, ",") }, { timeout = 10 })
       if not r then error("Tracks: " .. tostring(err), 0) end
       if not r.ok then
@@ -114,7 +125,7 @@ function M.setup(user)
       end
       local rows = rex.json.decode(r.stdout)
       if #rows == 0 then
-        rex.log("info", "Tracks: no sessions for " .. pwd.pwd)
+        rex.log("info", "Tracks: no sessions for " .. cwd)
         return { sessions = 0 }
       end
 

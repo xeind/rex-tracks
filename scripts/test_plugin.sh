@@ -22,4 +22,6 @@ touch -t 202601101100 "$C"/22222222-*.jsonl
 touch -t 202601101200 "$P"/*bbbbbbbb-*.jsonl
 
 rex do scripts/test_plugin.lua repo="$REPO" binary="$REPO/bin/rex-tracks" \
-  cwd=/work/alpha home="$HOME_COPY" expect=fixture
+  cwd=/work/alpha home="$HOME_COPY" expect=fixture || exit 1
+rex do scripts/test_plugin.lua repo="$REPO" binary="$REPO/bin/rex-tracks" \
+  cwd=/work/alpha home="$HOME_COPY" expect=fixture source=process

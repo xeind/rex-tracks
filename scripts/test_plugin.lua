@@ -2,7 +2,9 @@
 -- config and does not reload one. It loads the plugin, calls setup with the
 -- built binary, and runs the rex_tracks action with three stubs:
 --
---   rex.block.call "pwd"  returns the folder in cwd=, as a file:// URL
+--   rex.block.call "pwd"  returns the folder in cwd=, as a file:// URL;
+--                         with source=process it returns {} and "process"
+--                         returns the folder as foreground.cwd
 --   rex.ui.pick           records the items and picks the first one
 --   rex.exec "open"       records the rex-tracks open argv and runs nothing
 --
@@ -56,7 +58,14 @@ if ok or not tostring(err):find("unknown option", 1, true) then fail("an unknown
 local real_call, real_pick, real_exec = rex.block.call, rex.ui.pick, rex.exec
 local items, split
 rex.block.call = function(creator, method, target)
-  if method == "pwd" then return { pwd = "file://localhost" .. args.cwd } end
+  if args.source == "process" then
+    -- A pane whose program never reported its folder, such as an agent
+    -- started without a shell: pwd is empty, process knows the folder.
+    if method == "pwd" then return {} end
+    if method == "process" then return { foreground = { cwd = args.cwd } } end
+  elseif method == "pwd" then
+    return { pwd = "file://localhost" .. args.cwd }
+  end
   return real_call(creator, method, target)
 end
 rex.ui.pick = function(spec)
