@@ -1,5 +1,6 @@
 -- rex-tracks: list the recent coding-agent sessions of the focused pane's
--- folder, newest first, and reopen the one you pick in a new split.
+-- folder, newest first, and reopen the one you pick in a new split. A
+-- session already open in a pane comes first, and a pick moves there.
 --
 -- The action reads the pane's folder, runs the rex-tracks program to list
 -- the sessions, shows them with rex.ui.pick, and on a pick runs
@@ -58,6 +59,45 @@ local function age(now, then_)
   if s < 86400 then return string.format("%dh ago", math.floor(s / 3600)) end
   if s < 30 * 86400 then return string.format("%dd ago", math.floor(s / 86400)) end
   return string.format("%dmo ago", math.floor(s / (30 * 86400)))
+end
+
+-- live_panes finds the panes that run one of the sessions in rows, a map
+-- of session ID to list row, across every session on this server. A pane
+-- runs a session when one of its resume records is for the row's agent,
+-- has the ID as a whole argument, as in `claude --resume ID`, and belongs
+-- to the pane's foreground process; the last test drops a record left
+-- behind by an agent that has exited. It returns, per ID, the first such
+-- pane: { session_id, window_id, block_id, state }, state being the
+-- program's reported status, such as "working", or nil.
+local function live_panes(ctx, rows)
+  local found = {}
+  local list = rex.call("session.list", {})
+  for _, s in ipairs(list and list.sessions or {}) do
+    -- an action can read only the session it is attached to
+    rex.call("session.attach", { session_id = s.session_id })
+    local blocks = rex.call("session.list_blocks", { session_id = s.session_id })
+    for _, b in ipairs(blocks and blocks.blocks or {}) do
+      if b.window_id and b.creator_name == terminal then
+        local target = { session_id = s.session_id, block_id = b.block_id }
+        local r = rex.block.call(terminal, "program_resume_records", target)
+        for _, rec in ipairs(r and r.records or {}) do
+          for _, arg in ipairs(rec.command or {}) do
+            local row = rows[arg]
+            if row and not found[arg] and rec.program == row.agent and rec.owner then
+              local p = rex.block.call(terminal, "process", target)
+              if p and p.foreground and p.foreground.pid == rec.owner.pid then
+                local st = rex.block.call(terminal, "program_status", target)
+                found[arg] = { session_id = s.session_id, window_id = b.window_id, block_id = b.block_id,
+                               state = st and st.records and st.records[1] and st.records[1].state }
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  rex.call("session.attach", { session_id = ctx.session_id })
+  return found
 end
 
 local function binary(opts)
@@ -129,14 +169,31 @@ function M.setup(user)
         return { sessions = 0 }
       end
 
-      local now = os.time()
-      local items, by_id = {}, {}
+      -- Sessions open in a pane come first. On a Rex host the calls would
+      -- reach the host's sessions, which the app cannot select by ID.
+      local by_id = {}
+      for _, row in ipairs(rows) do by_id[row.id] = row end
+      local live = ctx.server and {} or live_panes(ctx, by_id)
+      local ordered = {}
       for _, row in ipairs(rows) do
-        by_id[row.id] = row
+        if live[row.id] then ordered[#ordered + 1] = row end
+      end
+      for _, row in ipairs(rows) do
+        if not live[row.id] then ordered[#ordered + 1] = row end
+      end
+
+      local now = os.time()
+      local items = {}
+      for _, row in ipairs(ordered) do
+        local subtitle = row.agent .. " \194\183 " .. age(now, row.updated_unix)
+        local pane = live[row.id]
+        if pane then
+          subtitle = row.agent .. " \194\183 open now" .. (pane.state and (" \194\183 " .. pane.state) or "")
+        end
         items[#items + 1] = {
           id = row.id,
           title = cut(row.title, title_width),
-          subtitle = row.agent .. " \194\183 " .. age(now, row.updated_unix),
+          subtitle = subtitle,
           icon = "terminal",
         }
       end
@@ -150,6 +207,17 @@ function M.setup(user)
       end
       local row = by_id[pick]
       if not row then error("Tracks: unknown pick", 0) end
+
+      -- A second copy of an open session would write to the same file, so
+      -- move to the pane that has it.
+      local pane = live[row.id]
+      if pane then
+        rex.call("session.attach", { session_id = pane.session_id })
+        rex.call("session.focus_block", { session_id = pane.session_id, block_id = pane.block_id })
+        rex.call("session.attach", { session_id = ctx.session_id })
+        rex.client.queue("session.select", { session_id = pane.session_id, window_id = pane.window_id })
+        return { focused = pane.block_id }
+      end
 
       -- An argv, never a shell string. The program checks the ID, builds
       -- the resume command from the agent, and runs rex split.

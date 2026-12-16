@@ -3,6 +3,12 @@
 Lists the recent coding-agent sessions of the focused pane's folder, newest
 first, in a Rex picker. A pick reopens the session in a new split.
 
+A session that already runs in a pane on this Rex server comes first, marked
+"open now" with the state its program reports, such as "working". A pick
+moves to that pane instead of opening a second copy. The plugin finds such
+panes by their resume records: a record whose command holds the session ID
+as one argument, as in `claude --resume ID`.
+
 Two parts: a Go program, `rex-tracks`, that reads the session files, and a
 Lua plugin, `lua/rex-tracks/init.lua`, that shows the list in Rex. This
 version reads `claude` (Claude Code) and `pi` sessions.

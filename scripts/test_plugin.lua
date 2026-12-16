@@ -1,12 +1,17 @@
 -- Scratch test of lua/rex-tracks/init.lua, run by `rex do`. It touches no
 -- config and does not reload one. It loads the plugin, calls setup with the
--- built binary, and runs the rex_tracks action with three stubs:
+-- built binary, and runs the rex_tracks action with these stubs:
 --
 --   rex.block.call "pwd"  returns the folder in cwd=, as a file:// URL;
 --                         with source=process it returns {} and "process"
 --                         returns the folder as foreground.cwd
 --   rex.ui.pick           records the items and picks the first one
 --   rex.exec "open"       records the rex-tracks open argv and runs nothing
+--   rex.call, rex.client.queue, and the terminal's program_resume_records
+--                         and program_status fake one server with one pane;
+--                         with live=ID that pane runs the session ID, and the
+--                         script checks that a pick moves there; stale=1
+--                         adds that the agent has exited, so nothing moves
 --
 -- rex.exec of rex-tracks list is real; rex-tracks open is recorded, then
 -- run once more with --dry-run, which runs no rex. rex.ui.pick returns nil,
@@ -54,10 +59,38 @@ expect_equal(#binds, 0, "keys bound by default")
 local ok, err = pcall(plugin.setup, { no_such_option = true })
 if ok or not tostring(err):find("unknown option", 1, true) then fail("an unknown option was accepted") end
 
--- Stubs for the run.
+-- Stubs for the run. The server holds one pane, block:LIVE in
+-- session:LIVE; with live=ID it runs that session.
 local real_call, real_pick, real_exec = rex.block.call, rex.ui.pick, rex.exec
-local items, split
+local real_api, real_queue = rex.call, rex.client.queue
+local items, split, focused, selected
+rex.call = function(method, params)
+  if method == "session.list" then return { sessions = { { session_id = "session:LIVE" } } } end
+  if method == "session.attach" then return {} end
+  if method == "session.list_blocks" then
+    return { blocks = { { block_id = "block:LIVE", window_id = "window:LIVE",
+                          creator_name = "com.superlogical.terminal" } } }
+  end
+  if method == "session.focus_block" then focused = params; return {} end
+  fail("unexpected rex.call " .. method)
+end
+rex.client.queue = function(name, params)
+  if name == "session.select" then selected = params; return end
+  fail("unexpected rex.client.queue " .. name)
+end
 rex.block.call = function(creator, method, target)
+  if method == "program_resume_records" then
+    if target.block_id ~= "block:LIVE" then fail("resume records of " .. tostring(target.block_id)) end
+    if not args.live then return { records = {} } end
+    return { records = { { program = "claude", command = { "claude", "--resume", args.live },
+                           owner = { pid = 4242, name = "claude" } } } }
+  end
+  if method == "program_status" then return { records = { { state = "working" } } } end
+  -- The agent runs in the foreground; with stale=1 it has exited and a
+  -- shell has the pane.
+  if method == "process" and target.block_id == "block:LIVE" then
+    return { foreground = { pid = args.stale and 777 or 4242 } }
+  end
   if args.source == "process" then
     -- A pane whose program never reported its folder, such as an agent
     -- started without a shell: pwd is empty, process knows the folder.
@@ -88,9 +121,31 @@ rex.exec = function(argv, options)
 end
 local run_ok, result = pcall(action.run, ctx, {})
 rex.block.call, rex.ui.pick, rex.exec = real_call, real_pick, real_exec
+rex.call, rex.client.queue = real_api, real_queue
 if not run_ok then fail("the action raised: " .. tostring(result)) end
 
 if not items or #items == 0 then fail("the picker got no items") end
+
+-- A session open in a pane comes first, and a pick moves to that pane
+-- instead of opening a second copy.
+if args.live and not args.stale then
+  expect_equal(items[1].id, args.live, "the open session is first")
+  if not items[1].subtitle:find("open now", 1, true) then fail("subtitle does not say open now: " .. items[1].subtitle) end
+  if not items[1].subtitle:find("working", 1, true) then fail("subtitle has no state: " .. items[1].subtitle) end
+  if split then fail("the action opened a second copy") end
+  if not focused or focused.block_id ~= "block:LIVE" or focused.session_id ~= "session:LIVE" then
+    fail("the action did not focus block:LIVE")
+  end
+  if not selected or selected.session_id ~= "session:LIVE" or selected.window_id ~= "window:LIVE" then
+    fail("the action did not select session:LIVE")
+  end
+  print("items: " .. #items)
+  print("jumped to block:LIVE")
+  print("PASS")
+  return
+end
+
+if focused or selected then fail("the action moved focus with no open session") end
 if not split then fail("the action ran no rex-tracks open") end
 
 -- The first item and the argv it leads to.
