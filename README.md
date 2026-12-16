@@ -19,7 +19,7 @@ Needs Go 1.26 or newer.
 
 ```sh
 go build -o bin/rex-tracks .
-bin/rex-tracks protocol   # prints 2
+bin/rex-tracks protocol   # prints 3
 ```
 
 ## Configure
@@ -35,9 +35,16 @@ tracks.setup{
 }
 ```
 
-The plugin defines the action `rex_tracks`, "Tracks: Resume a Session", for
-the Command Palette. It binds no key unless you set `key`. Run
-`rex keymap` first to see that no other binding uses it.
+The plugin defines two actions for the Command Palette:
+
+- `rex_tracks`, "Tracks: Resume a Session", reopens the picked session, or
+  moves to the pane that already runs it.
+- `rex_tracks_recap`, "Tracks: Catch Me Up", opens a pane that shows the
+  picked session's goal, last prompt, last reply, and git branch, and starts
+  no agent. The pane stays open after the recap prints.
+
+It binds no key unless you set `key` or `recap_key`. Run `rex keymap` first
+to see that no other binding uses it.
 
 ## Configuration
 
@@ -47,6 +54,7 @@ Every option and its default. Unknown option names make `setup` error.
 tracks.setup{
   binary = "",
   key = false,
+  recap_key = false,
   limit = 20,
   split_direction = "right",
   agents = { "claude", "pi" },
@@ -56,7 +64,8 @@ tracks.setup{
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `binary` | `""` | Absolute path of the `rex-tracks` binary. Empty looks it up on `PATH`, which on the Rex server is `/usr/bin:/bin:/usr/sbin:/sbin` on a Mac and holds no `rex-tracks`. With an absolute path, `setup` checks the binary's protocol and logs a warning when it is older than the plugin. |
-| `key` | `false` | Key that runs the action, such as `"alt+t"`. `false` binds nothing. |
+| `key` | `false` | Key that runs "Tracks: Resume a Session", such as `"alt+t"`. `false` binds nothing. |
+| `recap_key` | `false` | Key that runs "Tracks: Catch Me Up". `false` binds nothing. |
 | `limit` | `20` | Most sessions to list. A whole number of at least 1. |
 | `split_direction` | `"right"` | Where the new pane goes, relative to the focused one: `"right"`, `"left"`, `"above"`, or `"below"`. |
 | `agents` | `{ "claude", "pi" }` | Agents to list. This version reads `"claude"` and `"pi"`; another name is an error from the program. |
@@ -66,7 +75,8 @@ tracks.setup{
 ```sh
 rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi]
 rex-tracks open --session S --block B --cwd DIR --agent AGENT --id ID
-                [--split right|left|above|below] [--dry-run]
+                [--split right|left|above|below] [--recap] [--dry-run]
+rex-tracks recap --cwd DIR --agent AGENT --id ID
 rex-tracks protocol
 rex-tracks version
 ```
@@ -96,6 +106,11 @@ rex-tracks version
   -- <resume command>` with no shell. It exits 2 and runs nothing on an
   unknown agent or an ID that fails the check. `--dry-run` prints the
   command, one quoted element each, and runs nothing.
+- `recap` prints a session's first prompt, last prompt, last reply, and
+  git branch (Claude only; a detached `HEAD` is left out). It reads the
+  first and the last 1 MB of the file and cuts each text to 1,200
+  characters. `open --recap` runs `rex split ... --keep-open -- rex-tracks
+  recap ...` in place of the resume command.
 - `open` finds `rex` itself, because the Rex server starts config actions
   with no `REX_BIN_DIR` and a `PATH` of `/usr/bin:/bin:/usr/sbin:/sbin`. The
   order: `$REX_BIN_DIR/rex`, `rex` on `PATH`, the Rex Server app's own

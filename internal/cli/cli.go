@@ -9,7 +9,8 @@
 //
 //	rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi]
 //	rex-tracks open --session S --block B --cwd DIR --agent AGENT --id ID
-//	    [--split right|left|above|below] [--dry-run]
+//	    [--split right|left|above|below] [--recap] [--dry-run]
+//	rex-tracks recap --cwd DIR --agent AGENT --id ID
 //	rex-tracks protocol
 //	rex-tracks version
 package cli
@@ -32,7 +33,8 @@ import (
 //	   --agents; rows with id, agent, title, cwd, updated_unix,
 //	   resume_argv
 //	2  the open command, which reopens a session in a split
-const protocol = 2
+//	3  the recap command, and open --recap
+const protocol = 3
 
 // usageError marks a mistake in the command line, which exits with 2.
 type usageError struct{ msg string }
@@ -71,6 +73,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = list(args[1:], stdout, stderr)
 	case "open":
 		err = open(args[1:], stdout, stderr)
+	case "recap":
+		err = recap(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		usage(stdout)
 	default:
@@ -95,7 +99,8 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `usage:
   rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi]
   rex-tracks open --session S --block B --cwd DIR --agent AGENT --id ID
-                  [--split right|left|above|below] [--dry-run]
+                  [--split right|left|above|below] [--recap] [--dry-run]
+  rex-tracks recap --cwd DIR --agent AGENT --id ID
   rex-tracks protocol
   rex-tracks version
 `)

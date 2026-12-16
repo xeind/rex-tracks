@@ -50,10 +50,15 @@ local plugin = dofile(args.repo .. "/lua/rex-tracks/init.lua")
 plugin.setup{ binary = args.binary }
 rex.action, rex.bind = real_action, real_bind
 
-local action = actions.rex_tracks
-if not action then fail("setup did not define the action rex_tracks") end
-expect_equal(action.title, "Tracks: Resume a Session", "action title")
+if not actions.rex_tracks then fail("setup did not define the action rex_tracks") end
+if not actions.rex_tracks_recap then fail("setup did not define the action rex_tracks_recap") end
+expect_equal(actions.rex_tracks.title, "Tracks: Resume a Session", "action title")
+expect_equal(actions.rex_tracks_recap.title, "Tracks: Catch Me Up", "recap action title")
 expect_equal(#binds, 0, "keys bound by default")
+
+-- action=recap runs Catch Me Up, which opens a recap pane, not the agent.
+local recap = args.action == "recap"
+local action = recap and actions.rex_tracks_recap or actions.rex_tracks
 
 -- An option nobody declared is an error.
 local ok, err = pcall(plugin.setup, { no_such_option = true })
@@ -168,7 +173,12 @@ if split[10] ~= "claude" and split[10] ~= "pi" then fail("unknown agent " .. tos
 expect_equal(split[11], "--id", "argv[11]")
 expect_equal(split[13], "--split", "argv[13]")
 expect_equal(split[14], "right", "direction")
-expect_equal(#split, 14, "argv length")
+if recap then
+  expect_equal(split[15], "--recap", "argv[15]")
+  expect_equal(#split, 15, "argv length")
+else
+  expect_equal(#split, 14, "argv length")
+end
 if split[12]:find("[%s;`$'\"]") then fail("shell character in the id") end
 
 -- Run the same argv for real, with --dry-run, to see the command it builds.
@@ -177,9 +187,15 @@ for i, a in ipairs(split) do dry[i] = a end
 dry[#dry + 1] = "--dry-run"
 local d = real_exec(dry, { timeout = 10 })
 if not d or not d.ok then fail("open --dry-run failed: " .. tostring(d and d.stderr)) end
-local resume = { claude = '"claude" "--resume" "', pi = '"pi" "--session" "' }
-local tail = resume[split[10]] .. split[12] .. '"'
-if d.stdout:sub(-#tail - 1) ~= tail .. "\n" then fail("open --dry-run does not end with the resume command") end
+local tail
+if recap then
+  tail = '"--keep-open" "--" "' .. args.binary .. '" "recap" "--cwd" "' .. args.cwd ..
+         '" "--agent" "' .. split[10] .. '" "--id" "' .. split[12] .. '"'
+else
+  local resume = { claude = '"claude" "--resume" "', pi = '"pi" "--session" "' }
+  tail = resume[split[10]] .. split[12] .. '"'
+end
+if d.stdout:sub(-#tail - 1) ~= tail .. "\n" then fail("open --dry-run does not end with the pane's command: " .. d.stdout) end
 
 if args.expect == "fixture" then
   expect_equal(first.title, "Explain the build script", "title")

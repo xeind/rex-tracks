@@ -33,7 +33,7 @@ func listRows(t *testing.T, args ...string) []session.Session {
 }
 
 func TestProtocolAndVersion(t *testing.T) {
-	if code, out, _ := runCLI("protocol"); code != 0 || out != "2\n" {
+	if code, out, _ := runCLI("protocol"); code != 0 || out != "3\n" {
 		t.Errorf("protocol = %d %q", code, out)
 	}
 	if code, out, _ := runCLI("version"); code != 0 || strings.TrimSpace(out) == "" {

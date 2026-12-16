@@ -20,10 +20,11 @@ import (
 	"github.com/xeind/rex-tracks/internal/session"
 )
 
-// Adapter lists the sessions of one agent.
+// Adapter lists the sessions of one agent and recaps one of them.
 type Adapter interface {
 	Name() string
 	List(q session.Query) ([]session.Session, error)
+	Recap(cwd, id string) (Recap, error)
 }
 
 // windowSize is how many bytes an adapter reads from each end of a file.
@@ -88,6 +89,11 @@ func subdirs(root string) ([]string, error) {
 // bytes of the file. A file under two windows is read once, and head and
 // tail are the same lines. A line cut by a window's edge is dropped.
 func readEnds(path string) (head, tail [][]byte, err error) {
+	return readEndsWindow(path, windowSize)
+}
+
+// readEndsWindow is readEnds with a window of the given size.
+func readEndsWindow(path string, window int64) (head, tail [][]byte, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, nil, err
@@ -98,7 +104,7 @@ func readEnds(path string) (head, tail [][]byte, err error) {
 		return nil, nil, err
 	}
 	size := info.Size()
-	if size <= 2*windowSize {
+	if size <= 2*window {
 		data, err := io.ReadAll(f)
 		if err != nil {
 			return nil, nil, err
@@ -107,15 +113,15 @@ func readEnds(path string) (head, tail [][]byte, err error) {
 		return lines, lines, nil
 	}
 	// The lines point into their buffers, so each end has its own.
-	headBuf := make([]byte, windowSize)
+	headBuf := make([]byte, window)
 	if _, err := f.ReadAt(headBuf, 0); err != nil {
 		return nil, nil, err
 	}
 	if i := bytes.LastIndexByte(headBuf, '\n'); i >= 0 {
 		head = splitLines(headBuf[:i])
 	}
-	tailBuf := make([]byte, windowSize)
-	if _, err := f.ReadAt(tailBuf, size-windowSize); err != nil {
+	tailBuf := make([]byte, window)
+	if _, err := f.ReadAt(tailBuf, size-window); err != nil {
 		return nil, nil, err
 	}
 	if i := bytes.IndexByte(tailBuf, '\n'); i >= 0 {

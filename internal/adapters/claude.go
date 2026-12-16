@@ -34,6 +34,7 @@ func claudeDir(cwd string) string {
 type claudeLine struct {
 	Type        string `json:"type"`
 	Cwd         string `json:"cwd"`
+	GitBranch   string `json:"gitBranch"`
 	IsSidechain bool   `json:"isSidechain"`
 	IsMeta      bool   `json:"isMeta"`
 	LastPrompt  string `json:"lastPrompt"`
