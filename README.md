@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-tracks-glass-rex-dark.png">
+    <img src="assets/logo-tracks-glass-rex.png" width="144" alt="rex-tracks: a play button with a dinosaur's three claws on its back edge, in frosted glass on a tile in Rex's colours">
+  </picture>
+</p>
+
 # rex-tracks
 
 Lists the recent coding-agent sessions of the focused pane's folder, newest
