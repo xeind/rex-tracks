@@ -7,8 +7,12 @@
 
 # rex-tracks
 
-Lists the recent coding-agent sessions of the focused pane's folder, newest
-first, in a Rex picker. A pick reopens the session in a new split.
+Resumes coding-agent sessions in Rex, in two ways:
+
+- **A picker.** Lists the recent sessions of the focused pane's folder,
+  newest first. A pick reopens the session in a new split.
+- **Restart restore.** After a Rex server restart, each agent pane comes
+  back in the conversation it held. See [Restart restore](#restart-restore).
 
 A session that already runs in a pane on this Rex server comes first, marked
 "open now" with the state its program reports, such as "working". A pick
@@ -124,6 +128,46 @@ rex-tracks version
   `rex`, `~/.local/bin/rex`, `/usr/local/bin/rex`, `/usr/bin/rex`.
 - The plugin passes these arguments to `open` as an argv. No shell string is
   built from a session ID, title, or path.
+
+## Restart restore
+
+Rex resumes an agent after a restart only when the agent reported a resume
+command to it: Claude Code (through Rex's hook) and pi do; agy and Codex do
+not. Rex also drops a record 2 seconds after its program exits, and on a Mac
+restart macOS ends the agents about 10 seconds before the Rex server. So
+rex-tracks keeps its own record of each pane.
+
+```sh
+rex-tracks scan                          # record what runs in every pane
+rex-tracks command                       # print this pane's command, one argument per line
+rex-tracks record --pid PID -- COMMAND...  # record this pane's command (OpenCode)
+rex-tracks status                        # list the recorded panes
+```
+
+- **`scan`** reads every pane with one `rex do` per session. It takes Rex's
+  own trusted resume record first. Otherwise it finds the conversation from
+  outside: Claude from `~/.claude/sessions/<pid>.json`, agy from the
+  `antigravity-cli/brain/<uuid>` folder it holds open, Codex from its
+  rollout file. It also removes the records of panes the server no longer
+  has, but only when every session answered in full, and never in the
+  first scan of a new server.
+- **`command`** reads `REX_BLOCK` and exits 1 when the pane has nothing to
+  resume. An agent that left its pane more than 630 seconds before the
+  server's end was quit by the user, and stays closed.
+- **`record`** is for OpenCode, whose one server serves every pane, so a
+  scan cannot tell which session a pane shows. Its TUI plugin calls it.
+
+State lives in `~/.local/state/resume-rex-harnesses`, or
+`RESUME_REX_HARNESSES_STATE`: one file per pane, named by block ID, with one
+argument per line.
+
+Three hooks run it on this Mac:
+
+| Hook | Where |
+| --- | --- |
+| `scan` every 5 minutes | `~/Library/LaunchAgents/com.xein.resume-rex-harnesses.plist` |
+| `command` in a restored pane's first login shell, when Rex resumed nothing | `~/.zshrc` |
+| `record` for OpenCode | `~/.config/opencode/resume-rex-harnesses/tui.js` |
 
 ## Test
 
