@@ -11,6 +11,10 @@
 //	rex-tracks open --session S --block B --cwd DIR --agent AGENT --id ID
 //	    [--split right|left|above|below] [--recap] [--dry-run]
 //	rex-tracks recap --cwd DIR --agent AGENT --id ID
+//	rex-tracks scan
+//	rex-tracks command
+//	rex-tracks record --pid PID -- COMMAND...
+//	rex-tracks status
 //	rex-tracks protocol
 //	rex-tracks version
 package cli
@@ -75,6 +79,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = open(args[1:], stdout, stderr)
 	case "recap":
 		err = recap(args[1:], stdout, stderr)
+	case "scan":
+		err = scan(args[1:], stderr)
+	case "command":
+		err = command(args[1:], stdout, stderr)
+	case "record":
+		err = record(args[1:], stderr)
+	case "status":
+		err = status(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		usage(stdout)
 	default:
@@ -84,6 +96,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case err == nil:
 		return 0
+	case errors.Is(err, errNothingToResume):
+		return 1
 	case errors.Is(err, flag.ErrHelp):
 		return 0
 	case errors.As(err, &ue):
@@ -101,6 +115,10 @@ func usage(w io.Writer) {
   rex-tracks open --session S --block B --cwd DIR --agent AGENT --id ID
                   [--split right|left|above|below] [--recap] [--dry-run]
   rex-tracks recap --cwd DIR --agent AGENT --id ID
+  rex-tracks scan
+  rex-tracks command
+  rex-tracks record --pid PID -- COMMAND...
+  rex-tracks status
   rex-tracks protocol
   rex-tracks version
 `)
