@@ -31,10 +31,11 @@ func TestRecapPrintsTheSession(t *testing.T) {
 func TestRecapRefusesBadInput(t *testing.T) {
 	home := fixtures.Home(t)
 	cases := map[string][]string{
-		"unknown agent": {"recap", "--home", home, "--cwd", "/work/alpha", "--agent", "codex", "--id", testClaudeID},
-		"bad id":        {"recap", "--home", home, "--cwd", "/work/alpha", "--agent", "claude", "--id", "../x"},
-		"relative cwd":  {"recap", "--home", home, "--cwd", "rel", "--agent", "claude", "--id", testClaudeID},
-		"missing id":    {"recap", "--home", home, "--cwd", "/work/alpha", "--agent", "claude"},
+		"unknown agent":    {"recap", "--home", home, "--cwd", "/work/alpha", "--agent", "gemini", "--id", testClaudeID},
+		"agy has no recap": {"recap", "--home", home, "--cwd", "/work/alpha", "--agent", "agy", "--id", "bbbb0000-0000-4000-8000-000000000001"},
+		"bad id":           {"recap", "--home", home, "--cwd", "/work/alpha", "--agent", "claude", "--id", "../x"},
+		"relative cwd":     {"recap", "--home", home, "--cwd", "rel", "--agent", "claude", "--id", testClaudeID},
+		"missing id":       {"recap", "--home", home, "--cwd", "/work/alpha", "--agent", "claude"},
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {

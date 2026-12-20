@@ -31,7 +31,19 @@ var Minutes = map[string]int{
 	".pi/agent/sessions/--work-alpha-beta--/2026-01-10T08-00-00-000Z_cccccccc-cccc-4ccc-8ccc-cccccccccccc.jsonl": 480,
 	".pi/agent/sessions/--work-alpha-beta--/2026-01-10T07-00-00-000Z_dddddddd-dddd-4ddd-8ddd-dddddddddddd.jsonl": 420,
 	".pi/agent/sessions/--work-other--/2026-01-10T06-00-00-000Z_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.jsonl":      90,
+
+	// Codex: 1 is /work/alpha, 2 its subagent, 3 /work/alpha-beta, 4 /work/alpha
+	// with no prompt, 5 /work/other.
+	".codex/sessions/2026/01/10/rollout-2026-01-10T13-00-00-0199aaaa-0000-7000-8000-000000000001.jsonl": 690,
+	".codex/sessions/2026/01/10/rollout-2026-01-10T13-01-00-0199aaaa-0000-7000-8000-000000000002.jsonl": 700,
+	".codex/sessions/2026/01/10/rollout-2026-01-10T13-02-00-0199aaaa-0000-7000-8000-000000000003.jsonl": 305,
+	".codex/sessions/2026/01/10/rollout-2026-01-10T13-03-00-0199aaaa-0000-7000-8000-000000000004.jsonl": 400,
+	".codex/sessions/2026/01/10/rollout-2026-01-10T13-04-00-0199aaaa-0000-7000-8000-000000000005.jsonl": 95,
 }
+
+// The agy and opencode fixtures carry their times inside the files:
+// .gemini/antigravity-cli/cache/conversation_metadata.json and
+// .opencode/bin/sessions.json.
 
 // Home copies testdata/home to a temporary folder, sets the file times, and
 // returns the folder. The copy lets a test change files without touching

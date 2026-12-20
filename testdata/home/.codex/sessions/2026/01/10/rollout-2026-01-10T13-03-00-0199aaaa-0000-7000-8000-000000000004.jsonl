@@ -1,0 +1,4 @@
+{"timestamp":"2026-01-10T13:00:00.000Z","type":"session_meta","payload":{"id":"0199aaaa-0000-7000-8000-000000000004","timestamp":"2026-01-10T13:00:00.000Z","cwd":"/work/alpha","originator":"codex_cli","cli_version":"0.0.0-test","source":"cli","thread_source":"user","base_instructions":{"text":"Made-up instructions."}}}
+{"type":"event_msg","payload":{"type":"task_started"}}
+{"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"Made-up developer message."}]}}
+{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for /work/alpha\n\nMade-up rules."},{"type":"input_text","text":"<environment_context>\n  <cwd>/work/alpha</cwd>\n</environment_context>"}]}}

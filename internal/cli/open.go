@@ -33,7 +33,7 @@ func open(args []string, stdout, stderr io.Writer) error {
 	sessionID := fs.String("session", "", "Rex session ID that holds the anchor block")
 	block := fs.String("block", "", "Rex block ID to split")
 	cwd := fs.String("cwd", "", "absolute folder the session ran in")
-	agent := fs.String("agent", "", "agent of the session: claude or pi")
+	agent := fs.String("agent", "", "agent of the session: claude, pi, codex, agy, or opencode")
 	id := fs.String("id", "", "ID of the session")
 	direction := fs.String("split", "right", "where the new pane goes: right, left, above, or below")
 	dryRun := fs.Bool("dry-run", false, "print the rex command and run nothing")
@@ -61,6 +61,9 @@ func open(args []string, stdout, stderr io.Writer) error {
 	resume, err := adapters.ResumeArgv(*agent, *id)
 	if err != nil {
 		return usageError{err.Error()}
+	}
+	if *showRecap && !adapters.HasRecap(*agent) {
+		return usageError{"recap is not available for " + *agent + " sessions"}
 	}
 
 	bin := rexBinary()

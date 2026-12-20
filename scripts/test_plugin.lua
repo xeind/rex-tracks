@@ -47,7 +47,8 @@ local actions, binds = {}, {}
 rex.action = function(spec) actions[spec.name] = spec end
 rex.bind = function(key, name) binds[#binds + 1] = { key = key, name = name } end
 local plugin = dofile(args.repo .. "/lua/rex-tracks/init.lua")
-plugin.setup{ binary = args.binary }
+-- The fixture's file times order the claude and pi rows only.
+plugin.setup{ binary = args.binary, agents = { "claude", "pi" } }
 rex.action, rex.bind = real_action, real_bind
 
 if not actions.rex_tracks then fail("setup did not define the action rex_tracks") end

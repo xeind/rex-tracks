@@ -1,0 +1,4 @@
+#!/bin/sh
+# Fake opencode for tests. It prints sessions.json, with __CWD__ replaced
+# by its working folder, as `opencode session list` does for a project.
+exec sed "s#__CWD__#$PWD#g" "$(dirname "$0")/sessions.json"

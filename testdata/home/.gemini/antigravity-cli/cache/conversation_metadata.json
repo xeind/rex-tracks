@@ -1,0 +1,135 @@
+{
+  "conversations": {
+    "bbbb0000-0000-4000-8000-000000000001": {
+      "is_internal": false,
+      "last_modified_time": "2026-01-10T18:30:00.123456789+08:00",
+      "summary": {
+        "ID": "bbbb0000-0000-4000-8000-000000000001",
+        "Title": "Refactor the parser",
+        "Preview": "Refactor the parser please",
+        "NumSteps": 5,
+        "Loaded": true,
+        "WorkspaceURIs": [
+          "file:///work/alpha"
+        ],
+        "Archived": false,
+        "Internal": false
+      }
+    },
+    "bbbb0000-0000-4000-8000-000000000002": {
+      "is_internal": false,
+      "last_modified_time": "2026-01-10T08:30:00+08:00",
+      "summary": {
+        "ID": "bbbb0000-0000-4000-8000-000000000002",
+        "Title": "",
+        "Preview": "Draft the release notes",
+        "NumSteps": 5,
+        "Loaded": true,
+        "WorkspaceURIs": [
+          "file:///work/alpha"
+        ],
+        "Archived": false,
+        "Internal": false
+      }
+    },
+    "bbbb0000-0000-4000-8000-000000000003": {
+      "is_internal": true,
+      "last_modified_time": "2026-01-10T18:35:00+08:00"
+    },
+    "bbbb0000-0000-4000-8000-000000000004": {
+      "is_internal": false,
+      "last_modified_time": "2026-01-10T18:40:00+08:00",
+      "summary": {
+        "ID": "bbbb0000-0000-4000-8000-000000000004",
+        "Title": "Archived work",
+        "Preview": "",
+        "NumSteps": 5,
+        "Loaded": true,
+        "WorkspaceURIs": [
+          "file:///work/alpha"
+        ],
+        "Archived": true,
+        "Internal": false
+      }
+    },
+    "bbbb0000-0000-4000-8000-000000000005": {
+      "is_internal": false,
+      "last_modified_time": "2026-01-10T13:20:00+08:00",
+      "summary": {
+        "ID": "bbbb0000-0000-4000-8000-000000000005",
+        "Title": "Beta build",
+        "Preview": "",
+        "NumSteps": 5,
+        "Loaded": true,
+        "WorkspaceURIs": [
+          "file:///work/alpha-beta"
+        ],
+        "Archived": false,
+        "Internal": false
+      }
+    },
+    "bbbb0000-0000-4000-8000-000000000006": {
+      "is_internal": false,
+      "last_modified_time": "2026-01-10T09:30:00+08:00",
+      "summary": {
+        "ID": "bbbb0000-0000-4000-8000-000000000006",
+        "Title": "Other folder",
+        "Preview": "",
+        "NumSteps": 5,
+        "Loaded": true,
+        "WorkspaceURIs": [
+          "file:///work/other"
+        ],
+        "Archived": false,
+        "Internal": false
+      }
+    },
+    "bbbb0000-0000-4000-8000-000000000007": {
+      "is_internal": false,
+      "last_modified_time": "2026-01-10T18:45:00+08:00",
+      "summary": {
+        "ID": "bbbb0000-0000-4000-8000-000000000007",
+        "Title": "No folder",
+        "Preview": "",
+        "NumSteps": 5,
+        "Loaded": true,
+        "WorkspaceURIs": [],
+        "Archived": false,
+        "Internal": false
+      }
+    },
+    "bbbb0000-0000-4000-8000-000000000008": {
+      "is_internal": false,
+      "last_modified_time": "2026-01-10T11:20:00+08:00",
+      "summary": {
+        "ID": "bbbb0000-0000-4000-8000-000000000008",
+        "Title": "Two folders",
+        "Preview": "",
+        "NumSteps": 5,
+        "Loaded": true,
+        "WorkspaceURIs": [
+          "file:///work/other",
+          "file:///work/alpha"
+        ],
+        "Archived": false,
+        "Internal": false
+      }
+    },
+    "bbbb0000-0000-4000-8000-000000000009": {
+      "is_internal": false,
+      "last_modified_time": "2026-01-10T18:50:00+08:00",
+      "summary": {
+        "ID": "bbbb0000-0000-4000-8000-000000000009",
+        "Title": "",
+        "Preview": "",
+        "NumSteps": 5,
+        "Loaded": true,
+        "WorkspaceURIs": [
+          "file:///work/alpha"
+        ],
+        "Archived": false,
+        "Internal": false
+      }
+    }
+  }
+}

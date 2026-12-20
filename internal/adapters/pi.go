@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
 	"regexp"
@@ -51,7 +52,7 @@ func parsePi(lines [][]byte) []piLine {
 	return out
 }
 
-func (p Pi) List(q session.Query) ([]session.Session, error) {
+func (p Pi) List(_ context.Context, q session.Query) ([]session.Session, error) {
 	dirs := []string{filepath.Join(p.Root, piDir(q.Cwd))}
 	if q.All {
 		var err error

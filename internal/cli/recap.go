@@ -17,7 +17,7 @@ func recap(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("recap", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	cwd := fs.String("cwd", "", "absolute folder the session ran in")
-	agent := fs.String("agent", "", "agent of the session: claude or pi")
+	agent := fs.String("agent", "", "agent of the session: claude or pi (the others have no recap yet)")
 	id := fs.String("id", "", "ID of the session")
 	home := fs.String("home", "", "home folder that holds .claude and .pi; for tests")
 	if err := fs.Parse(args); err != nil {
@@ -36,16 +36,20 @@ func recap(args []string, stdout, stderr io.Writer) error {
 	if _, err := adapters.ResumeArgv(*agent, *id); err != nil {
 		return usageError{err.Error()}
 	}
+	if !adapters.HasRecap(*agent) {
+		return usageError{"recap is not available for " + *agent + " sessions"}
+	}
 	folder, err := folderPath(*cwd)
 	if err != nil {
 		return usageError{"recap needs --cwd with an absolute folder"}
 	}
-	if *home == "" {
+	system := *home == ""
+	if system {
 		if *home, err = os.UserHomeDir(); err != nil {
 			return err
 		}
 	}
-	selected, err := selectAdapters(*agent, *home)
+	selected, err := selectAdapters(*agent, *home, system)
 	if err != nil {
 		return err
 	}

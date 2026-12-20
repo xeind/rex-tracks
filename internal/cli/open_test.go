@@ -85,7 +85,16 @@ func TestOpenReportsRexFailure(t *testing.T) {
 // A refused open exits 2 and never runs rex: the fake would leave a record.
 func TestOpenRefusesBadInputWithoutRunningRex(t *testing.T) {
 	cases := map[string][]string{
-		"unknown agent":        openArgs("codex", testClaudeID),
+		"unknown agent":        openArgs("gemini", testClaudeID),
+		"codex id as a flag":   openArgs("codex", "--last"),
+		"codex id upper case":  openArgs("codex", "0199AAAA-0000-7000-8000-000000000001"),
+		"agy id as a flag":     openArgs("agy", "--continue"),
+		"agy id with space":    openArgs("agy", testClaudeID+" --dangerously-skip-permissions"),
+		"opencode id no ses_":  openArgs("opencode", testClaudeID),
+		"opencode id flag":     openArgs("opencode", "-s"),
+		"opencode id shell":    openArgs("opencode", "ses_abc;touch x;def"),
+		"recap of codex":       openArgs("codex", "0199aaaa-0000-7000-8000-000000000001", "--recap"),
+		"recap of opencode":    openArgs("opencode", "ses_0a1b2c3d4e5f6g7h8i9j0k1l2a", "--recap"),
 		"agent with a path":    openArgs("/bin/sh", testClaudeID),
 		"claude id with space": openArgs("claude", "00000000-0000-4000-8000-00000000000 "),
 		"claude id upper case": openArgs("claude", "ABCDEF00-0000-4000-8000-000000000000"),
@@ -127,6 +136,28 @@ func TestOpenDryRunPrintsTheArgvAndRunsNothing(t *testing.T) {
 	}
 	if _, err := os.Stat(record); err == nil {
 		t.Error("rex ran under --dry-run")
+	}
+}
+
+func TestOpenDryRunBuildsEachAgentsResumeCommand(t *testing.T) {
+	fakeRex(t, 0, "")
+	bin := filepath.Join(os.Getenv("REX_BIN_DIR"), "rex")
+	for agent, resume := range map[string][]string{
+		"codex":    {"codex", "resume", "0199aaaa-0000-7000-8000-000000000001"},
+		"agy":      {"agy", "--conversation", "bbbb0000-0000-4000-8000-000000000001"},
+		"opencode": {"opencode", "--session", "ses_0a1b2c3d4e5f6g7h8i9j0k1l2a"},
+	} {
+		code, out, errs := runCLI(openArgs(agent, resume[2], "--dry-run")...)
+		if code != 0 {
+			t.Fatalf("%s: exit %d: %s", agent, code, errs)
+		}
+		want := `"` + bin + `" "split" "-s" "session:S1" "-b" "block:B1" "--split" "right" "--cwd" "/work/alpha" "--"`
+		for _, a := range resume {
+			want += ` "` + a + `"`
+		}
+		if out != want+"\n" {
+			t.Errorf("%s: dry run printed %q, want %q", agent, out, want+"\n")
+		}
 	}
 }
 

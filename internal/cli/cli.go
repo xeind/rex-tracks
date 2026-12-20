@@ -7,7 +7,7 @@
 // first, as JSON. The Lua plugin runs it and shows the rows in a picker.
 // Usage:
 //
-//	rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi]
+//	rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi,codex,agy,opencode]
 //	rex-tracks open --session S --block B --cwd DIR --agent AGENT --id ID
 //	    [--split right|left|above|below] [--recap] [--dry-run]
 //	rex-tracks recap --cwd DIR --agent AGENT --id ID
@@ -39,7 +39,8 @@ import (
 //	   resume_argv
 //	2  the open command, which reopens a session in a split
 //	3  the recap command, and open --recap
-const protocol = 3
+//	4  list and open read codex, agy, and opencode
+const protocol = 4
 
 // usageError marks a mistake in the command line, which exits with 2.
 type usageError struct{ msg string }
@@ -114,7 +115,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 func usage(w io.Writer) {
 	fmt.Fprint(w, `usage:
-  rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi]
+  rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi,codex,agy,opencode]
   rex-tracks open --session S --block B --cwd DIR --agent AGENT --id ID
                   [--split right|left|above|below] [--recap] [--dry-run]
   rex-tracks recap --cwd DIR --agent AGENT --id ID

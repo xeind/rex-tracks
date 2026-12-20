@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ func piFor(home string) Pi {
 
 func TestPiListsFolderNewestFirst(t *testing.T) {
 	home := fixtures.Home(t)
-	got, err := piFor(home).List(session.Query{Cwd: "/work/alpha", Limit: 10})
+	got, err := piFor(home).List(context.Background(), session.Query{Cwd: "/work/alpha", Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestPiConfirmsCwdInsideFile(t *testing.T) {
 		"/work/alpha/beta": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
 		"/work/alpha-beta": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
 	} {
-		got, err := piFor(home).List(session.Query{Cwd: cwd, Limit: 10})
+		got, err := piFor(home).List(context.Background(), session.Query{Cwd: cwd, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,14 +69,14 @@ func TestPiConfirmsCwdInsideFile(t *testing.T) {
 
 func TestPiAllAndLimit(t *testing.T) {
 	home := fixtures.Home(t)
-	got, err := piFor(home).List(session.Query{All: true, Limit: 100})
+	got, err := piFor(home).List(context.Background(), session.Query{All: true, Limit: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 5 {
 		t.Fatalf("--all returned %d sessions, want 5", len(got))
 	}
-	got, _ = piFor(home).List(session.Query{All: true, Limit: 3})
+	got, _ = piFor(home).List(context.Background(), session.Query{All: true, Limit: 3})
 	if len(got) != 3 {
 		t.Fatalf("limit 3 returned %d sessions", len(got))
 	}
@@ -114,7 +115,7 @@ func TestPiRejectsUnsafeIDs(t *testing.T) {
 		write("bad"+string(rune('a'+i)), id)
 	}
 	write("good", "Good_id.1-2")
-	got, err := Pi{Root: root}.List(session.Query{Cwd: "/work/alpha", Limit: 50})
+	got, err := Pi{Root: root}.List(context.Background(), session.Query{Cwd: "/work/alpha", Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}

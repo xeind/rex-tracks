@@ -17,12 +17,16 @@ Resumes coding-agent sessions in Rex, in two ways:
 A session that already runs in a pane on this Rex server comes first, marked
 "open now" with the state its program reports, such as "working". A pick
 moves to that pane instead of opening a second copy. The plugin finds such
-panes by their resume records: a record whose command holds the session ID
-as one argument, as in `claude --resume ID`.
+panes by their resume records: a record whose `program` is the row's agent
+and whose command holds the session ID as one argument, as in
+`claude --resume ID` or `agy --conversation ID`. Checked live for `claude`,
+`pi`, and `agy`; the `codex` and `opencode` records are unproven, because no
+pane of either ran.
 
 Two parts: a Go program, `rex-tracks`, that reads the session files, and a
 Lua plugin, `lua/rex-tracks/init.lua`, that shows the list in Rex. This
-version reads `claude` (Claude Code) and `pi` sessions.
+version reads `claude` (Claude Code), `pi`, `codex`, `agy` (Antigravity CLI),
+and `opencode` sessions.
 
 ## Build from source
 
@@ -30,7 +34,7 @@ Needs Go 1.26 or newer.
 
 ```sh
 go build -o bin/rex-tracks .
-bin/rex-tracks protocol   # prints 3
+bin/rex-tracks protocol   # prints 4
 ```
 
 ## Configure
@@ -68,7 +72,7 @@ tracks.setup{
   recap_key = false,
   limit = 20,
   split_direction = "right",
-  agents = { "claude", "pi" },
+  agents = { "claude", "pi", "codex", "agy", "opencode" },
 }
 ```
 
@@ -79,12 +83,12 @@ tracks.setup{
 | `recap_key` | `false` | Key that runs "Tracks: Catch Me Up". `false` binds nothing. |
 | `limit` | `20` | Most sessions to list. A whole number of at least 1. |
 | `split_direction` | `"right"` | Where the new pane goes, relative to the focused one: `"right"`, `"left"`, `"above"`, or `"below"`. |
-| `agents` | `{ "claude", "pi" }` | Agents to list. This version reads `"claude"` and `"pi"`; another name is an error from the program. |
+| `agents` | `{ "claude", "pi", "codex", "agy", "opencode" }` | Agents to list. This version reads `"claude"`, `"pi"`, `"codex"`, `"agy"`, and `"opencode"`; another name is an error from the program. |
 
 ## The program
 
 ```sh
-rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi]
+rex-tracks list --cwd DIR [--limit N] [--all] [--agents claude,pi,codex,agy,opencode]
 rex-tracks open --session S --block B --cwd DIR --agent AGENT --id ID
                 [--split right|left|above|below] [--recap] [--dry-run]
 rex-tracks recap --cwd DIR --agent AGENT --id ID
@@ -101,7 +105,12 @@ rex-tracks version
 
 - `--cwd` is an absolute path or a `file://` URL, the form Rex reports a
   pane's folder in. `--all` lists the sessions of every folder instead.
-- The program reads only the first and the last 64 KB of each file.
+- The program reads only the first and the last 64 KB of each Claude and pi
+  file. See [Where each agent keeps its sessions](#where-each-agent-keeps-its-sessions)
+  for the other three.
+- `list` asks every agent at the same time and waits at most 1.5 seconds
+  for each one. An agent that fails or is slow costs one warning line on
+  stderr and no rows; the others still answer.
 - The folder name in an agent's store is ambiguous (`/a/b-c` and `/a/b/c`
   share one), so each file's own `cwd` field decides.
 - `updated_unix` is the file's modification time.
@@ -110,15 +119,18 @@ rex-tracks version
 - An ID is checked against a strict pattern before it goes into
   `resume_argv`. A session that fails the check is left out. Claude: a
   lower-case UUID. pi: 4 to 128 letters, digits, `.`, `_`, `-`, starting
-  with a letter or a digit.
+  with a letter or a digit. Codex and agy: a lower-case UUID. OpenCode:
+  `ses_` and 8 to 64 letters and digits.
 - `open` reopens one session: it checks `--id` against the same pattern,
   builds the resume command from the adapter of `--agent` (never from text
   the caller passes), and runs `rex split -s S -b B --split DIR --cwd DIR
   -- <resume command>` with no shell. It exits 2 and runs nothing on an
   unknown agent or an ID that fails the check. `--dry-run` prints the
   command, one quoted element each, and runs nothing.
-- `recap` prints a session's first prompt, last prompt, last reply, and
-  git branch (Claude only; a detached `HEAD` is left out). It reads the
+- `recap` works for Claude and pi sessions only; `open --recap` and `recap`
+  exit 2 for the other agents. It prints a session's first prompt, last
+  prompt, last reply, and git branch (Claude only; a detached `HEAD` is left
+  out). It reads the
   first and the last 1 MB of the file and cuts each text to 1,200
   characters. `open --recap` runs `rex split ... --keep-open -- rex-tracks
   recap ...` in place of the resume command.
@@ -128,6 +140,40 @@ rex-tracks version
   `rex`, `~/.local/bin/rex`, `/usr/local/bin/rex`, `/usr/bin/rex`.
 - The plugin passes these arguments to `open` as an argv. No shell string is
   built from a session ID, title, or path.
+
+## Where each agent keeps its sessions
+
+Measured on this Mac on 2026-12-20. Each parser skips lines and entries it
+cannot read, and the agents' formats carry no version, so a new release can
+break one of them.
+
+| Agent | Source | Folder | Title | Resume command |
+| --- | --- | --- | --- | --- |
+| `claude` | `~/.claude/projects/<folder>/<id>.jsonl` | `cwd` in the file | last prompt, AI title, or first prompt | `claude --resume ID` |
+| `pi` | `~/.pi/agent/sessions/--<folder>--/*.jsonl` | `cwd` in the header | session name or first prompt | `pi --session ID` |
+| `codex` | `~/.codex/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl` | `cwd` in the first line | first prompt | `codex resume ID` |
+| `agy` | `~/.gemini/antigravity-cli/cache/conversation_metadata.json` | `WorkspaceURIs` | `Title`, else `Preview` | `agy --conversation ID` |
+| `opencode` | `opencode session list --format json --standalone`, run in the folder | `directory` of the row | `title` | `opencode --session ID` |
+
+- **Codex** starts each file with 220 to 290 KB of its own instructions, so
+  the first prompt sits far past the first 64 KB. The first line (16 to
+  32 KB) holds `id` and `cwd`; a file of another folder costs only that
+  line. For a file of the folder, the program reads up to the first 1 MiB to
+  find the first prompt, skipping Codex's own `# AGENTS.md instructions` and
+  `<environment_context>` messages. A prompt past 1 MiB leaves the session
+  out. A subagent's file (`thread_source` of `subagent`) is left out.
+- **agy** keeps a conversation's folder in no file of its own. The one
+  small metadata file that `agy conversations list` also uses names it, and
+  the program reads all of it. Internal and archived conversations, and
+  ones with no folder, no title, and no preview, are left out. A new
+  conversation shows only after agy writes it to that file (unproven when
+  that happens).
+- **opencode** is found on the `PATH`, then in `~/.opencode/bin`,
+  `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`, because the Rex
+  server's `PATH` has none of them. The command lists one project at a
+  time, so `--all` gives a warning and no OpenCode rows. A row counts when
+  its `directory` is exactly the folder. `--standalone` keeps the command
+  from starting OpenCode's background service.
 
 ## Restart restore
 
@@ -248,5 +294,6 @@ sh .agents/verify.sh        # gofmt, go vet, go build, go test -race
 sh scripts/test_plugin.sh   # plugin against fixtures; needs a Rex pane
 ```
 
-Tests use made-up sessions in `testdata/home`. They never read
-`~/.claude` or `~/.pi`.
+Tests use made-up sessions in `testdata/home`, and a stand-in `opencode`
+script. They never read `~/.claude`, `~/.pi`, `~/.codex`, `~/.gemini`, or
+OpenCode's data, and they never run the real `opencode`.

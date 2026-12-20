@@ -5,7 +5,9 @@
 package adapters
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -20,10 +22,12 @@ import (
 	"github.com/xeind/rex-tracks/internal/session"
 )
 
-// Adapter lists the sessions of one agent and recaps one of them.
+// Adapter lists the sessions of one agent and recaps one of them. List
+// returns early with an error when ctx ends, if it can; an adapter that
+// only reads files may ignore ctx, and ListAll then stops waiting for it.
 type Adapter interface {
 	Name() string
-	List(q session.Query) ([]session.Session, error)
+	List(ctx context.Context, q session.Query) ([]session.Session, error)
 	Recap(cwd, id string) (Recap, error)
 }
 
@@ -128,6 +132,32 @@ func readEndsWindow(path string, window int64) (head, tail [][]byte, err error) 
 		tail = splitLines(tailBuf[i+1:])
 	}
 	return head, tail, nil
+}
+
+// scanHead passes the lines of the first limit bytes of the file to fn,
+// in order, until fn returns true. The reader holds one line at a time, so
+// a long line costs only its length. A line cut by the limit reaches fn
+// incomplete, and fn skips it because it does not parse.
+func scanHead(path string, limit int64, fn func(line []byte) (stop bool)) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	r := bufio.NewReaderSize(io.LimitReader(f, limit), windowSize)
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			// The last line has no newline: the file ends, or the limit cut it.
+			if line = bytes.TrimSpace(line); len(line) > 0 {
+				fn(line)
+			}
+			return nil
+		}
+		if line = bytes.TrimSpace(line); len(line) > 0 && fn(line) {
+			return nil
+		}
+	}
 }
 
 func splitLines(data []byte) [][]byte {

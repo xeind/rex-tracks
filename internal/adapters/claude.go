@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
 	"regexp"
@@ -56,7 +57,7 @@ func parseClaude(lines [][]byte) []claudeLine {
 	return out
 }
 
-func (c Claude) List(q session.Query) ([]session.Session, error) {
+func (c Claude) List(_ context.Context, q session.Query) ([]session.Session, error) {
 	dirs := []string{filepath.Join(c.Root, claudeDir(q.Cwd))}
 	if q.All {
 		var err error

@@ -21,6 +21,10 @@ type Recap struct {
 	Branch string `json:"branch,omitempty"`
 }
 
+// HasRecap reports whether Recap reads the sessions of agent. The other
+// adapters return an error from Recap.
+func HasRecap(agent string) bool { return agent == "claude" || agent == "pi" }
+
 // recapWindow is how many bytes a recap reads from each end of a file:
 // more than a list reads, because a long tool output can push the last
 // prompt far from the end, and a recap reads one file only.

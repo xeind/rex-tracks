@@ -33,7 +33,7 @@ func listRows(t *testing.T, args ...string) []session.Session {
 }
 
 func TestProtocolAndVersion(t *testing.T) {
-	if code, out, _ := runCLI("protocol"); code != 0 || out != "3\n" {
+	if code, out, _ := runCLI("protocol"); code != 0 || out != "4\n" {
 		t.Errorf("protocol = %d %q", code, out)
 	}
 	if code, out, _ := runCLI("version"); code != 0 || strings.TrimSpace(out) == "" {
@@ -48,7 +48,9 @@ func TestListMergesAgentsNewestFirst(t *testing.T) {
 	for _, r := range rows {
 		ids = append(ids, r.Agent+":"+r.ID[:4])
 	}
-	want := []string{"pi:bbbb", "claude:2222", "claude:1111", "pi:aaaa", "claude:5555"}
+	// codex 690 and agy 630 sit between the claude and pi rows. opencode
+	// has no row: /work/alpha is no folder on this machine.
+	want := []string{"pi:bbbb", "codex:0199", "claude:2222", "agy:bbbb", "claude:1111", "pi:aaaa", "claude:5555", "agy:bbbb", "agy:bbbb"}
 	if !reflect.DeepEqual(ids, want) {
 		t.Fatalf("rows = %v, want %v", ids, want)
 	}
@@ -64,8 +66,9 @@ func TestListLimitAllAndAgents(t *testing.T) {
 	if rows := listRows(t, "--home", home, "--cwd", "/work/alpha", "--limit", "2"); len(rows) != 2 {
 		t.Errorf("--limit 2 gave %d rows", len(rows))
 	}
-	if rows := listRows(t, "--home", home, "--all", "--limit", "100"); len(rows) != 11 {
-		t.Errorf("--all gave %d rows, want 11", len(rows))
+	// 11 of claude and pi, 3 of codex, 5 of agy; opencode cannot list every folder.
+	if rows := listRows(t, "--home", home, "--all", "--limit", "100"); len(rows) != 19 {
+		t.Errorf("--all gave %d rows, want 19", len(rows))
 	}
 	rows := listRows(t, "--home", home, "--cwd", "/work/alpha", "--agents", "pi")
 	if len(rows) != 2 || rows[0].Agent != "pi" || rows[1].Agent != "pi" {
@@ -74,8 +77,8 @@ func TestListLimitAllAndAgents(t *testing.T) {
 	// A trailing slash and a file:// URL, as Rex reports a pane's folder,
 	// name the same folder.
 	for _, cwd := range []string{"/work/alpha/", "file://host.local/work/alpha"} {
-		if rows := listRows(t, "--home", home, "--cwd", cwd); len(rows) != 5 {
-			t.Errorf("--cwd %s gave %d rows, want 5", cwd, len(rows))
+		if rows := listRows(t, "--home", home, "--cwd", cwd); len(rows) != 9 {
+			t.Errorf("--cwd %s gave %d rows, want 9", cwd, len(rows))
 		}
 	}
 	spaced := "file://host.local/work/alpha%20beta"
@@ -99,7 +102,7 @@ func TestListUsageErrors(t *testing.T) {
 		{"list"},
 		{"list", "--cwd", "relative/dir"},
 		{"list", "--cwd", "/work/alpha", "--limit", "0"},
-		{"list", "--cwd", "/work/alpha", "--agents", "claude,codex"},
+		{"list", "--cwd", "/work/alpha", "--agents", "claude,gemini"},
 		{"list", "--cwd", "/work/alpha", "--agents", ","},
 		{"list", "--cwd", "/work/alpha", "extra"},
 		{"list", "--bogus"},
@@ -168,5 +171,34 @@ func TestListRejectsIDsWithShellCharacters(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, map[string]bool{okClaude: true, "okpi-1234": true}) {
 		t.Errorf("rows = %v, want only the two valid sessions", got)
+	}
+}
+
+// opencode lists the sessions of the folder it runs in, so this test uses a
+// folder that exists. The fixture home holds the stand-in program, and with
+// --home nothing outside it is looked up.
+func TestListReadsOpenCodeFromTheFixtureHome(t *testing.T) {
+	home := fixtures.Home(t)
+	cwd := t.TempDir()
+	rows := listRows(t, "--home", home, "--cwd", cwd, "--agents", "opencode")
+	if len(rows) != 2 || rows[0].Agent != "opencode" || rows[0].Cwd != cwd ||
+		!reflect.DeepEqual(rows[0].ResumeArgv, []string{"opencode", "--session", rows[0].ID}) {
+		t.Errorf("rows = %+v", rows)
+	}
+}
+
+// A home with no opencode costs one warning, and the other agents answer.
+func TestListWarnsAboutAnAgentThatCannotRun(t *testing.T) {
+	home := fixtures.Home(t)
+	if err := os.RemoveAll(filepath.Join(home, ".opencode")); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs := runCLI("list", "--home", home, "--cwd", t.TempDir(), "--agents", "opencode,pi")
+	if code != 0 || out != "[]\n" || !strings.Contains(errs, "rex-tracks: opencode: opencode not found") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errs)
+	}
+	code, out, errs = runCLI("list", "--home", home, "--cwd", "/work/alpha", "--agents", "opencode,pi")
+	if code != 0 || !strings.Contains(out, `"agent":"pi"`) || !strings.Contains(errs, "opencode") {
+		t.Errorf("exit %d, stdout %q, stderr %q; want the pi rows and a warning", code, out, errs)
 	}
 }

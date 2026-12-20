@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ func claudeFor(home string) Claude {
 
 func TestClaudeListsFolderNewestFirst(t *testing.T) {
 	home := fixtures.Home(t)
-	got, err := claudeFor(home).List(session.Query{Cwd: "/work/alpha", Limit: 10})
+	got, err := claudeFor(home).List(context.Background(), session.Query{Cwd: "/work/alpha", Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestClaudeConfirmsCwdInsideFile(t *testing.T) {
 		"/work/alpha/beta": "77777777-7777-4777-8777-777777777777",
 		"/work/alpha-beta": "88888888-8888-4888-8888-888888888888",
 	} {
-		got, err := claudeFor(home).List(session.Query{Cwd: cwd, Limit: 10})
+		got, err := claudeFor(home).List(context.Background(), session.Query{Cwd: cwd, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +73,7 @@ func TestClaudeConfirmsCwdInsideFile(t *testing.T) {
 
 func TestClaudeAllAndLimit(t *testing.T) {
 	home := fixtures.Home(t)
-	got, err := claudeFor(home).List(session.Query{All: true, Limit: 100})
+	got, err := claudeFor(home).List(context.Background(), session.Query{All: true, Limit: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,14 +81,14 @@ func TestClaudeAllAndLimit(t *testing.T) {
 	if len(got) != 6 {
 		t.Fatalf("--all returned %d sessions, want 6", len(got))
 	}
-	got, _ = claudeFor(home).List(session.Query{All: true, Limit: 2})
+	got, _ = claudeFor(home).List(context.Background(), session.Query{All: true, Limit: 2})
 	if len(got) != 2 {
 		t.Fatalf("limit 2 returned %d sessions", len(got))
 	}
 }
 
 func TestClaudeMissingRootIsEmpty(t *testing.T) {
-	got, err := Claude{Root: filepath.Join(t.TempDir(), "none")}.List(session.Query{Cwd: "/work/alpha", Limit: 5})
+	got, err := Claude{Root: filepath.Join(t.TempDir(), "none")}.List(context.Background(), session.Query{Cwd: "/work/alpha", Limit: 5})
 	if err != nil || len(got) != 0 {
 		t.Fatalf("got %v, %v; want no sessions and no error", got, err)
 	}
@@ -124,7 +125,7 @@ func TestClaudeRejectsUnsafeIDs(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, good+".jsonl"), []byte(line), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Claude{Root: root}.List(session.Query{Cwd: "/work/alpha", Limit: 50})
+	got, err := Claude{Root: root}.List(context.Background(), session.Query{Cwd: "/work/alpha", Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +183,7 @@ func TestClaudeReadsOnlyHeadAndTail(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := Claude{Root: root}.List(session.Query{Cwd: "/work/big", Limit: 10})
+	got, err := Claude{Root: root}.List(context.Background(), session.Query{Cwd: "/work/big", Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

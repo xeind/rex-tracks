@@ -32,14 +32,35 @@ func ResumeArgv(agent, id string) ([]string, error) {
 			return nil, fmt.Errorf("%q is not a cursor chat ID", id)
 		}
 		return cursorResumeArgv(id), nil
+	case "codex":
+		if !codexID.MatchString(id) {
+			return nil, fmt.Errorf("%q is not a codex session ID", id)
+		}
+		return codexResumeArgv(id), nil
+	case "agy":
+		if !agyID.MatchString(id) {
+			return nil, fmt.Errorf("%q is not an agy conversation ID", id)
+		}
+		return agyResumeArgv(id), nil
+	case "opencode":
+		if !openCodeID.MatchString(id) {
+			return nil, fmt.Errorf("%q is not an opencode session ID", id)
+		}
+		return openCodeResumeArgv(id), nil
 	}
-	return nil, fmt.Errorf("unknown agent %q; this build reads claude, pi and cursor", agent)
+	return nil, fmt.Errorf("unknown agent %q; this build reads claude, pi, codex, agy, opencode and cursor", agent)
 }
 
-// claudeResumeArgv, piResumeArgv and cursorResumeArgv are the one place each agent's resume
-// command is written. They take an ID that passed the validator.
+// The *ResumeArgv functions are the one place each agent's resume command
+// is written. They take an ID that passed the validator.
 func claudeResumeArgv(id string) []string { return []string{"claude", "--resume", id} }
 
 func piResumeArgv(id string) []string { return []string{"pi", "--session", id} }
 
 func cursorResumeArgv(id string) []string { return []string{"cursor-agent", "--resume", id} }
+
+func codexResumeArgv(id string) []string { return []string{"codex", "resume", id} }
+
+func agyResumeArgv(id string) []string { return []string{"agy", "--conversation", id} }
+
+func openCodeResumeArgv(id string) []string { return []string{"opencode", "--session", id} }

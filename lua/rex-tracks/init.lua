@@ -14,7 +14,7 @@ local terminal = "com.superlogical.terminal"
 -- The protocol this plugin needs from the program: `rex-tracks protocol`
 -- prints the one the binary speaks. A binary built before the plugin was
 -- updated rejects the flags it does not know, so setup warns.
-local protocol = 3
+local protocol = 4
 
 -- Every option, with its default.
 local defaults = {
@@ -28,8 +28,8 @@ local defaults = {
   limit = 20,
   -- Where the new pane goes, relative to the focused one: "right", "left", "above", or "below".
   split_direction = "right",
-  -- Agents to list, in any order. This build reads "claude" and "pi".
-  agents = { "claude", "pi" },
+  -- Agents to list, in any order. This build reads "claude", "pi", "codex", "agy", and "opencode".
+  agents = { "claude", "pi", "codex", "agy", "opencode" },
 }
 
 local split_directions = { right = true, left = true, above = true, below = true }
@@ -135,11 +135,11 @@ function M.setup(user)
     end
   end
 
-  -- choose lists the sessions of the focused pane's folder and shows them
-  -- in a picker titled title. It returns the picked row and the open panes
-  -- (see live_panes), or nil and the action's result when nothing was
-  -- picked.
-  local function choose(ctx, title)
+  -- choose lists the sessions of agents in the focused pane's folder and
+  -- shows them in a picker titled title. It returns the picked row and the
+  -- open panes (see live_panes), or nil and the action's result when
+  -- nothing was picked.
+  local function choose(ctx, title, agents)
     if not ctx.block_id then error("Tracks: no focused pane", 0) end
     local target = { session_id = ctx.session_id, block_id = ctx.block_id }
     -- pwd holds only what the pane's program reported, so it is empty in
@@ -160,7 +160,7 @@ function M.setup(user)
 
     local r
     r, err = rex.exec({ binary(opts), "list", "--cwd", cwd, "--limit", tostring(opts.limit),
-                        "--agents", table.concat(opts.agents, ",") }, { timeout = 10 })
+                        "--agents", table.concat(agents, ",") }, { timeout = 10 })
     if not r then error("Tracks: " .. tostring(err), 0) end
     if not r.ok then
       error("Tracks: " .. (r.stderr ~= "" and r.stderr or ("exit " .. tostring(r.code))), 0)
@@ -230,9 +230,9 @@ function M.setup(user)
   rex.action{
     name = "rex_tracks",
     title = "Tracks: Resume a Session",
-    keywords = "resume session agent claude pi history",
+    keywords = "resume session agent claude pi codex agy opencode history",
     run = function(ctx)
-      local row, live = choose(ctx, "Tracks: Resume a Session")
+      local row, live = choose(ctx, "Tracks: Resume a Session", opts.agents)
       if not row then return live end
 
       -- A second copy of an open session would write to the same file, so
@@ -255,7 +255,13 @@ function M.setup(user)
     title = "Tracks: Catch Me Up",
     keywords = "recap summary session agent claude pi history",
     run = function(ctx)
-      local row, live = choose(ctx, "Tracks: Catch Me Up")
+      -- The program can recap only claude and pi sessions.
+      local agents = {}
+      for _, a in ipairs(opts.agents) do
+        if a == "claude" or a == "pi" then agents[#agents + 1] = a end
+      end
+      if #agents == 0 then error("Tracks: Catch Me Up reads only claude and pi sessions", 0) end
+      local row, live = choose(ctx, "Tracks: Catch Me Up", agents)
       if not row then return live end
       open(ctx, row, { "--recap" })
       return { recapped = row.id, agent = row.agent }
