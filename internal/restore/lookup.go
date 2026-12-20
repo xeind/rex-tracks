@@ -20,6 +20,12 @@ type Probes struct {
 	Lsof func(pid string) string
 	// Started returns the time the process started.
 	Started func(pid string) (time.Time, error)
+	// Args returns the command line of the process. Empty when it cannot
+	// be read.
+	Args func(pid string) string
+	// CursorMeta returns the text of the meta row "0" of a Cursor chat
+	// database: the chat's JSON in hex. Empty when it cannot be read.
+	CursorMeta func(db string) string
 }
 
 // SystemProbes runs lsof and ps.
@@ -38,11 +44,21 @@ func SystemProbes() Probes {
 			text := strings.Join(strings.Fields(string(out)), " ")
 			return time.ParseInLocation("Mon Jan 2 15:04:05 2006", text, time.Local)
 		},
+		Args: func(pid string) string {
+			out, _ := exec.Command("ps", "-ww", "-o", "args=", "-p", pid).Output()
+			return strings.TrimSpace(string(out))
+		},
+		CursorMeta: func(db string) string {
+			out, _ := exec.Command("sqlite3", "-readonly", db, "SELECT value FROM meta WHERE key = '0'").Output()
+			return strings.TrimSpace(string(out))
+		},
 	}
 }
 
 // harnesses are the programs found from outside when Rex has no record.
-var harnesses = map[string]bool{"claude": true, "agy": true, "codex": true}
+// "agent" is Cursor's short name and also a common one, so a pane that runs it
+// counts only when cursorChat finds a Cursor chat for it.
+var harnesses = map[string]bool{"claude": true, "agy": true, "codex": true, "cursor-agent": true, "agent": true}
 
 // uuid is the ID of an agy conversation or a Codex rollout.
 const uuid = `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`
@@ -94,6 +110,12 @@ func HarnessCommand(home, pid, harness string, p Probes) []string {
 	case "codex":
 		if id := codexRollout(home, pid, p); id != "" {
 			return []string{"codex", "resume", id}
+		}
+	case "cursor-agent", "agent":
+		if id := cursorChat(home, pid, p); id != "" {
+			if argv, err := adapters.ResumeArgv("cursor", id); err == nil {
+				return argv
+			}
 		}
 	}
 	return nil

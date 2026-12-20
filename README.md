@@ -133,12 +133,13 @@ rex-tracks version
 
 Rex resumes an agent after a restart only when the agent reported a resume
 command to it: Claude Code (through Rex's hook) and pi do; agy and Codex do
-not. Rex also drops a record 2 seconds after its program exits, and on a Mac
+not, so `scan` reports for them (see below). Rex also drops a record 2 seconds after its program exits, and on a Mac
 restart macOS ends the agents about 10 seconds before the Rex server. So
 rex-tracks keeps its own record of each pane.
 
 ```sh
 rex-tracks scan                          # record what runs in every pane
+rex-tracks watch                         # scan on Rex events, until stopped
 rex-tracks command                       # print this pane's command, one argument per line
 rex-tracks record --pid PID -- COMMAND...  # record this pane's command (OpenCode)
 rex-tracks status                        # list the recorded panes
@@ -148,9 +149,80 @@ rex-tracks status                        # list the recorded panes
   own trusted resume record first. Otherwise it finds the conversation from
   outside: Claude from `~/.claude/sessions/<pid>.json`, agy from the
   `antigravity-cli/brain/<uuid>` folder it holds open, Codex from its
-  rollout file. It also removes the records of panes the server no longer
+  rollout file, Cursor from its chat (see below). It also removes the records of panes the server no longer
   has, but only when every session answered in full, and never in the
   first scan of a new server.
+- **Report to Rex.** For an agy or Codex pane found from outside (Rex has
+  no trusted record for it), `scan` also tells Rex the resume command, so
+  Rex restarts the agent itself. It reads the pane's `OSC7577_TOKEN` from
+  the agent's environment with `ps -E`, and writes a signed OSC 7577 report
+  (the [Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume))
+  to the pane's terminal device, as raptorpack's rex-resume does.
+  - It reports once for each pane, process and command, and remembers that
+    in `BLOCK.reported`. It sends no second report to the same process when
+    Rex rejects the first or marks it untrusted. A new process, such as the
+    one Rex resumes after a restart, is reported again, because Rex keeps a
+    record only while its process runs. A pane whose token it cannot read is tried again
+    in the next scan.
+  - A pane with a trusted record in Rex gets no report.
+  - Rex trusts the report only when a rule allows the command. Rex has a
+    rule for Codex. For agy, add this to `~/.config/rex/init.lua`, then run
+    `rex config reload`:
+
+    ```lua
+    rex.set("resume.trust.agy", { command = { "agy", "--conversation", rex.match.uuid } })
+    ```
+
+    Without it Rex keeps the record with `untrusted_reason: no_rule` and
+    restarts nothing. The record and the `.zshrc` fallback still work.
+  - To check a pane, run `rex block call -b "$REX_BLOCK" program_resume_records`.
+    `"trusted": true` means Rex will restart it.
+- **Cursor.** `scan` treats a pane that runs `cursor-agent`, or `agent`, as
+  Cursor and records `cursor-agent --resume <chat>`. The chat is found as
+  raptorpack's rex-resume finds it. Cursor keeps each chat in
+  `~/.cursor/chats/<md5 of the folder>/<chat>/store.db`, and `scan` reads
+  its `meta` row with `sqlite3 -readonly`.
+  - The chat named on the command line with `--resume <chat>` or
+    `--resume=<chat>` wins, if that chat exists in the pane's folder.
+  - Otherwise it takes the one chat in the process's folder created since
+    the process started (2 s slack) that is not a subagent's. With two or
+    more such chats, such as after `/new` or with two Cursor panes in one
+    folder, it takes none and keeps the earlier record. Raptorpack takes
+    the newest of them, which can give one chat to two panes.
+  - Cursor creates a chat with the first prompt, so a new pane has no
+    record until then.
+  - `agent` is a common name. A pane counts as Cursor only when `scan`
+    finds a Cursor chat for it; a machine with no `~/.cursor/chats` runs no
+    probe for it.
+  - The chat ID must be a lower-case UUID before it goes into the command.
+  - `scan` sends no report to Rex for Cursor. Rex ships rules for `claude`,
+    `codex` and `opencode` only, so a report would get `untrusted_reason:
+    no_rule`. The record and the `.zshrc` fallback restore the pane. A report
+    would help only with this rule in `~/.config/rex/init.lua`:
+
+    ```lua
+    rex.set("resume.trust.cursor", { command = { "cursor-agent", "--resume", rex.match.uuid } })
+    ```
+
+    Raptorpack's rex-resume sets the same rule and sends its own report.
+- **`watch`** runs one scan at the start, then follows `rex events --all
+  --json` and scans again after each event that can change what runs in a
+  pane. It never exits by itself; stop it with SIGINT or SIGTERM. It logs
+  one line per scan to stderr.
+  - The events that count: a block created or closed, `process_changed`
+    (the foreground process), `child_exited`, `program_resume_changed`, and
+    a `program_status_changed` that shows another `app` in a pane. Most
+    other events are client joins, resizes, and status updates of the
+    same app. `rex do`, which `scan` runs,
+    sends none of the counted ones, so `watch` does not trigger itself.
+  - A scan runs 1 s after the last event of a burst, and at most 5 s after
+    its first. A scan also runs every 5 minutes with no event.
+  - When the stream ends or the server is down, `watch` waits 1 s, then 2 s,
+    doubling up to 30 s, and connects again. After a reconnect it scans,
+    because the server may be new. A stream that sent events resets the
+    wait.
+  - After it starts, each pane with an agent causes one extra scan, when
+    its first status event arrives.
 - **`command`** reads `REX_BLOCK` and exits 1 when the pane has nothing to
   resume. An agent that left its pane more than 630 seconds before the
   server's end was quit by the user, and stays closed.
@@ -159,13 +231,13 @@ rex-tracks status                        # list the recorded panes
 
 State lives in `~/.local/state/resume-rex-harnesses`, or
 `RESUME_REX_HARNESSES_STATE`: one file per pane, named by block ID, with one
-argument per line.
+argument per line. `BLOCK.exited` and `BLOCK.reported` sit beside it.
 
 Three hooks run it on this Mac:
 
 | Hook | Where |
 | --- | --- |
-| `scan` every 5 minutes | `~/Library/LaunchAgents/com.xein.resume-rex-harnesses.plist` |
+| `watch`, kept running | `~/Library/LaunchAgents/com.xein.resume-rex-harnesses.plist` |
 | `command` in a restored pane's first login shell, when Rex resumed nothing | `~/.zshrc` |
 | `record` for OpenCode | `~/.config/opencode/resume-rex-harnesses/tui.js` |
 

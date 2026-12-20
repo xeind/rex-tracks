@@ -12,6 +12,7 @@
 //	    [--split right|left|above|below] [--recap] [--dry-run]
 //	rex-tracks recap --cwd DIR --agent AGENT --id ID
 //	rex-tracks scan
+//	rex-tracks watch
 //	rex-tracks command
 //	rex-tracks record --pid PID -- COMMAND...
 //	rex-tracks status
@@ -81,6 +82,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = recap(args[1:], stdout, stderr)
 	case "scan":
 		err = scan(args[1:], stderr)
+	case "watch":
+		err = watch(args[1:], stderr)
 	case "command":
 		err = command(args[1:], stdout, stderr)
 	case "record":
@@ -116,6 +119,7 @@ func usage(w io.Writer) {
                   [--split right|left|above|below] [--recap] [--dry-run]
   rex-tracks recap --cwd DIR --agent AGENT --id ID
   rex-tracks scan
+  rex-tracks watch
   rex-tracks command
   rex-tracks record --pid PID -- COMMAND...
   rex-tracks status

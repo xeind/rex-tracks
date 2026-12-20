@@ -51,6 +51,12 @@ print("ok")
 // shells are the programs that show an agent has left its pane.
 var shells = map[string]bool{"nu": true, "zsh": true, "bash": true, "fish": true, "sh": true, "login": true}
 
+// reportable are the agents found from outside that Rex can restart itself
+// once told how: Rex has a rule for codex, and the user adds one for agy.
+// Claude Code reports for itself. Cursor is absent: Rex ships no rule for
+// it, so a report would only be marked untrusted until the user adds one.
+var reportable = map[string]bool{"agy": true, "codex": true}
+
 // Scanner records what runs in every pane of the running server.
 type Scanner struct {
 	Rex    Rex
@@ -58,6 +64,9 @@ type Scanner struct {
 	Home   string
 	Probes Probes
 	Now    func() time.Time
+	// Reporter tells Rex how to resume an agent found from outside. Nil
+	// sends no report.
+	Reporter Reporter
 }
 
 // Scan saves the command of each pane that runs an agent, marks the panes
@@ -120,6 +129,7 @@ func (s Scanner) pane(line string) (string, error) {
 	}
 	pid, name, argv0 := f[1], filepath.Base(f[2]), filepath.Base(f[3])
 	var argv []string
+	fromOutside := false
 	if f[4] != "" {
 		argv = strings.Split(f[4], "\x1f")
 	} else if pid != "" {
@@ -128,17 +138,31 @@ func (s Scanner) pane(line string) (string, error) {
 		}
 		if harnesses[name] {
 			argv = HarnessCommand(s.Home, pid, name, s.Probes)
+			fromOutside = reportable[name]
 		}
 	}
 	switch {
 	case len(argv) > 0:
-		err = s.State.WriteRecord(block, argv)
+		if err = s.State.WriteRecord(block, argv); err == nil && fromOutside {
+			err = s.report(block, pid, argv)
+		}
 	case s.State.hasLiveRecord(block) && shells[name]:
 		// The pane's shell is back in front: the agent has left. Another
 		// program in front (OpenCode, a tool) says nothing either way.
 		err = s.State.MarkExited(block, s.Now())
 	}
 	return block, err
+}
+
+// report tells Rex how to resume the agent of a pane that has no trusted
+// record, once for each process and command. It marks the command as reported only
+// after a report went out, so a pane whose token cannot be read is tried
+// again in the next scan.
+func (s Scanner) report(block, pid string, argv []string) error {
+	if s.Reporter == nil || s.State.hasReported(block, pid, argv) || !s.Reporter.Report(pid, argv) {
+		return nil
+	}
+	return s.State.MarkReported(block, pid, argv)
 }
 
 // CLI runs the rex program.

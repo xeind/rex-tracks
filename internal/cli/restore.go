@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/xeind/rex-tracks/internal/restore"
@@ -37,24 +40,53 @@ func openState() (restore.State, error) {
 	return restore.State{Dir: dir}, err
 }
 
+func newScanner() (restore.Scanner, error) {
+	state, err := openState()
+	if err != nil {
+		return restore.Scanner{}, err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return restore.Scanner{}, err
+	}
+	return restore.Scanner{
+		Rex: restore.CLI{Bin: rexBinary()}, State: state, Home: home,
+		Probes: restore.SystemProbes(), Now: time.Now,
+		Reporter: restore.SystemReporter(),
+	}, nil
+}
+
 // scan records what runs in every pane of the running Rex server, so that
 // command can reopen it after a restart.
 func scan(args []string, stderr io.Writer) error {
 	if err := noArgs("scan", args, stderr); err != nil {
 		return err
 	}
-	state, err := openState()
+	scanner, err := newScanner()
 	if err != nil {
 		return err
 	}
-	home, err := os.UserHomeDir()
+	return scanner.Scan()
+}
+
+// watch scans at the start, after each Rex event that can change what runs
+// in a pane, and every 5 minutes, until SIGINT or SIGTERM. It waits and
+// reconnects when the server is down, so it never exits on its own.
+func watch(args []string, stderr io.Writer) error {
+	if err := noArgs("watch", args, stderr); err != nil {
+		return err
+	}
+	scanner, err := newScanner()
 	if err != nil {
 		return err
 	}
-	return restore.Scanner{
-		Rex: restore.CLI{Bin: rexBinary()}, State: state, Home: home,
-		Probes: restore.SystemProbes(), Now: time.Now,
-	}.Scan()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	restore.Watcher{
+		Open: restore.CLI{Bin: rexBinary()}.Events, Scan: scanner.Scan,
+		Clock: restore.SystemClock{}, Log: stderr,
+	}.Run(ctx)
+	return nil
 }
 
 // command prints the command that reopens the agent of the pane in

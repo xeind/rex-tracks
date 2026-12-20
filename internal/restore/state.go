@@ -4,6 +4,8 @@
 // program that macOS ends before the Rex server, which makes Rex drop its
 // record. So scan keeps its own record for each pane, found by looking at
 // the pane from outside, and command prints it when a restored pane starts.
+// For agy and Codex found that way, scan also reports the command to Rex
+// (report.go), so that Rex can restart them itself.
 //
 // The state folder, in ~/.local/state/resume-rex-harnesses (or
 // RESUME_REX_HARNESSES_STATE), keeps the layout of the zsh script this
@@ -11,6 +13,8 @@
 //
 //	BLOCK         the command, one argument per line
 //	BLOCK.exited  epoch seconds at which a scan first saw the agent gone
+//	BLOCK.reported  the pid of the process last reported to Rex for the
+//	              pane, then its command in the form of BLOCK
 //	server        the Rex server's start time, then the epoch seconds of
 //	              the last scan that saw it running
 //	previous_end  the last scan that saw the server before this one
@@ -109,6 +113,22 @@ func (s State) Record(block string) ([]string, bool) {
 		return nil, false
 	}
 	return strings.Split(strings.TrimRight(text, "\n"), "\n"), true
+}
+
+// MarkReported records that a report of the command went to Rex for the
+// process pid, so the scan sends none again for that process and command,
+// whatever Rex made of it. Rex keeps a record only while its process runs,
+// so a new process, such as the one Rex resumes after a restart, is
+// reported again.
+func (s State) MarkReported(block, pid string, argv []string) error {
+	return s.write(block+".reported", pid+"\n"+strings.Join(argv, "\n")+"\n")
+}
+
+// hasReported reports whether a report of argv went to Rex for the pane's
+// process pid.
+func (s State) hasReported(block, pid string, argv []string) bool {
+	old, ok := s.read(block + ".reported")
+	return ok && strings.TrimRight(old, "\n") == pid+"\n"+strings.Join(argv, "\n")
 }
 
 // MarkExited records the time a scan first saw the agent gone.
@@ -210,7 +230,7 @@ func (s State) Status() ([]string, error) {
 	return lines, nil
 }
 
-// Prune removes the record and exited mark of every pane that is not in
+// Prune removes the record and marks of every pane that is not in
 // live.
 func (s State) Prune(live map[string]bool) error {
 	entries, err := os.ReadDir(s.Dir)
@@ -218,7 +238,7 @@ func (s State) Prune(live map[string]bool) error {
 		return err
 	}
 	for _, e := range entries {
-		name := strings.TrimSuffix(e.Name(), ".exited")
+		name := strings.TrimSuffix(strings.TrimSuffix(e.Name(), ".exited"), ".reported")
 		if blockID.MatchString(name) && !live[name] {
 			s.remove(e.Name())
 		}
