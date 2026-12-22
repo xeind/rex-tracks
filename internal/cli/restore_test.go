@@ -11,7 +11,7 @@ const paneBlock = "01a28920-131c-7deb-866c-389d5d7701c2"
 func restoreEnv(t *testing.T, block string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "state")
-	t.Setenv("RESUME_REX_HARNESSES_STATE", dir)
+	t.Setenv("REX_TRACKS_STATE", dir)
 	t.Setenv("REX_BLOCK", block)
 	return dir
 }

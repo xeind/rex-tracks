@@ -7,8 +7,8 @@
 // For agy and Codex found that way, scan also reports the command to Rex
 // (report.go), so that Rex can restart them itself.
 //
-// The state folder, in ~/.local/state/resume-rex-harnesses (or
-// RESUME_REX_HARNESSES_STATE), keeps the layout of the zsh script this
+// The state folder, in ~/.local/state/rex-tracks (or
+// REX_TRACKS_STATE), keeps the layout of the zsh script this
 // replaces:
 //
 //	BLOCK         the command, one argument per line
@@ -45,14 +45,14 @@ var blockID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 // StateDir returns the state folder.
 func StateDir() (string, error) {
-	if dir := os.Getenv("RESUME_REX_HARNESSES_STATE"); dir != "" {
+	if dir := os.Getenv("REX_TRACKS_STATE"); dir != "" {
 		return dir, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".local/state/resume-rex-harnesses"), nil
+	return filepath.Join(home, ".local/state/rex-tracks"), nil
 }
 
 // State is the state folder.

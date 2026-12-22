@@ -143,9 +143,9 @@ Three hooks run it. The author's setup, as an example:
 
 | Hook | Where |
 | --- | --- |
-| `watch`, kept running | a launchd agent, `~/Library/LaunchAgents/com.xein.resume-rex-harnesses.plist` |
+| `watch`, kept running | a launchd agent, `~/Library/LaunchAgents/com.xein.rex-tracks.plist` |
 | `command` in a restored pane's first login shell, when Rex resumed nothing | `~/.zshrc` |
-| `record` for OpenCode | an OpenCode TUI plugin, `~/.config/opencode/resume-rex-harnesses/tui.js` |
+| `record` for OpenCode | an OpenCode TUI plugin, `~/.config/opencode/rex-tracks/tui.js` |
 
 For agy, Rex trusts the report only with this rule in
 `~/.config/rex/init.lua` (run `rex config reload` after adding it). Rex
@@ -161,8 +161,8 @@ work. To check a pane, run
 `rex block call -b "$REX_BLOCK" program_resume_records`; `"trusted": true`
 means Rex will restart it.
 
-State lives in `~/.local/state/resume-rex-harnesses`, or in
-`RESUME_REX_HARNESSES_STATE`: one file per pane, named by block ID, with
+State lives in `~/.local/state/rex-tracks`, or in
+`REX_TRACKS_STATE`: one file per pane, named by block ID, with
 one argument per line. `BLOCK.exited` and `BLOCK.reported` sit beside it.
 
 ### scan
