@@ -34,4 +34,6 @@ rex do scripts/test_plugin.lua repo="$REPO" binary="$BINARY" \
 rex do scripts/test_plugin.lua repo="$REPO" binary="$BINARY" \
   cwd=/work/alpha home="$HOME_COPY" expect=fixture live=11111111-1111-4111-8111-111111111111 stale=1 || exit 1
 rex do scripts/test_plugin.lua repo="$REPO" binary="$BINARY" \
-  cwd=/work/alpha home="$HOME_COPY" expect=fixture action=recap
+  cwd=/work/alpha home="$HOME_COPY" expect=fixture action=recap || exit 1
+rex do scripts/test_plugin.lua repo="$REPO" binary="$BINARY" \
+  cwd=/work/alpha home="$HOME_COPY" expect=fixture warning="rex-tracks: codex: no answer"

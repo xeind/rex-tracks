@@ -165,6 +165,8 @@ function M.setup(user)
     if not r.ok then
       error("Tracks: " .. (r.stderr ~= "" and r.stderr or ("exit " .. tostring(r.code))), 0)
     end
+    -- An agent whose sessions cannot be read is only a warning on stderr.
+    if r.stderr ~= "" then rex.log("warn", "Tracks: " .. r.stderr:gsub("%s+$", "")) end
     local rows = rex.json.decode(r.stdout)
     if #rows == 0 then
       rex.log("info", "Tracks: no sessions for " .. cwd)

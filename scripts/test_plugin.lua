@@ -12,6 +12,9 @@
 --                         with live=ID that pane runs the session ID, and the
 --                         script checks that a pick moves there; stale=1
 --                         adds that the agent has exited, so nothing moves
+--   rex.log               records the warnings; with warning=TEXT the program's
+--                         list also writes TEXT to stderr, and the script
+--                         checks that it is logged
 --
 -- rex.exec of rex-tracks list is real; rex-tracks open is recorded, then
 -- run once more with --dry-run, which runs no rex. rex.ui.pick returns nil,
@@ -123,14 +126,21 @@ rex.exec = function(argv, options)
     with_home[#with_home + 1] = args.home
     argv = with_home
   end
-  return real_exec(argv, options)
+  local r, exec_err = real_exec(argv, options)
+  if r and argv[2] == "list" and args.warning then r.stderr = args.warning .. "\n" end
+  return r, exec_err
+end
+local real_log, warnings = rex.log, {}
+rex.log = function(level, message)
+  if level == "warn" then warnings[#warnings + 1] = message end
 end
 local run_ok, result = pcall(action.run, ctx, {})
 rex.block.call, rex.ui.pick, rex.exec = real_call, real_pick, real_exec
-rex.call, rex.client.queue = real_api, real_queue
+rex.call, rex.client.queue, rex.log = real_api, real_queue, real_log
 if not run_ok then fail("the action raised: " .. tostring(result)) end
 
 if not items or #items == 0 then fail("the picker got no items") end
+expect_equal(table.concat(warnings, "|"), args.warning and "Tracks: " .. args.warning or "", "logged warnings")
 
 -- A session open in a pane comes first, and a pick moves to that pane
 -- instead of opening a second copy.
