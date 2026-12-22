@@ -25,8 +25,10 @@ type Rex interface {
 // scan. It prints one line per block: the block ID, and for a terminal pane
 // the foreground pid, its name, its argv0, and Rex's own trusted resume
 // command with its arguments joined by the unit separator. That command is
-// exact, and keeps the flags the agent ran with. The last line, "ok", shows
-// that the script listed the session's blocks to the end.
+// exact, and keeps the flags the agent ran with, except that a line break in
+// an argument becomes a space: a report has one line per pane, and a record
+// one line per argument. The last line, "ok", shows that the script listed
+// the session's blocks to the end.
 const paneReport = `
 local terminal = "com.superlogical.terminal"
 local listed = rex.session.list_blocks({})
@@ -40,7 +42,7 @@ for _, block in ipairs(listed.blocks) do
     local reported = ""
     local resume = rex.block.call(terminal, "program_resume_records", at)
     for _, record in ipairs(resume and resume.records or {}) do
-      if record.chosen and record.trusted then reported = table.concat(record.command, "\31") end
+      if record.chosen and record.trusted then reported = table.concat(record.command, "\31"):gsub("[\r\n]+", " ") end
     end
     fields = { block.block_id, front.pid or "", front.name or "", front.argv0 or "", reported }
   end

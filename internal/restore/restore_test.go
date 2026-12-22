@@ -3,8 +3,10 @@ package restore
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -250,6 +252,36 @@ func TestScanRecordsTheOtherSessionsWhenOneFails(t *testing.T) {
 	}
 	if _, ok := s.State.Record(blockA); !ok {
 		t.Error("the pane of the good session has no record")
+	}
+}
+
+// A report holds one line per pane and a record one argument per line, so a
+// line break inside an argument must not reach either.
+func TestPaneReportKeepsAnArgumentWithTwoLinesWhole(t *testing.T) {
+	if os.Getenv("REX_BLOCK") == "" {
+		t.Skip("needs a Rex pane: rex do runs the script")
+	}
+	const server = `rex = { session = {}, block = {} }
+function rex.session.list_blocks() return { blocks = { { block_id = "block:` + blockA + `", flavor = "terminal" } } } end
+function rex.block.call(_, method)
+  if method == "process" then return { foreground = { pid = 7, name = "pi", argv0 = "pi" } } end
+  return { records = { { chosen = true, trusted = true,
+    command = { "pi", "--session", "abc", "--append-system-prompt", "two\nlines\r\nor three" } } } }
+end
+`
+	script := filepath.Join(t.TempDir(), "report.lua")
+	writeFile(t, script, server+paneReport)
+	out, err := exec.Command("rex", "--autostart=false", "do", script).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	s := scanner(t, fakeRex{started: "S1", sessions: map[string]string{"session:1": string(out)}}, t.TempDir(), 1)
+	if err := s.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"pi", "--session", "abc", "--append-system-prompt", "two lines or three"}
+	if got, _ := s.State.Record(blockA); !slices.Equal(got, want) {
+		t.Errorf("record = %q, want %q", got, want)
 	}
 }
 
