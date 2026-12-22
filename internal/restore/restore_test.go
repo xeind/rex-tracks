@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -231,11 +232,24 @@ func TestScanNewServerMovesServerEndToPreviousEnd(t *testing.T) {
 
 func TestScanDoesNothingWithoutServer(t *testing.T) {
 	s := scanner(t, fakeRex{}, t.TempDir(), 1)
-	if err := s.Scan(); err != nil {
-		t.Fatal(err)
+	if err := s.Scan(); err == nil {
+		t.Error("a scan with no server reported success")
 	}
 	if exists(s.State.Dir) {
 		t.Error("scan wrote state with no server")
+	}
+}
+
+// One session that fails must not cost the panes of the others.
+func TestScanRecordsTheOtherSessionsWhenOneFails(t *testing.T) {
+	good := line(blockA, "1", "pi", "pi", "pi\x1f--session\x1fabc") + "ok\n"
+	s := scanner(t, fakeRex{started: "S1", sessions: map[string]string{"session:1": good, "session:2": ""},
+		failDo: map[string]bool{"session:2": true}}, t.TempDir(), 1)
+	if err := s.Scan(); err == nil {
+		t.Error("the failed session was not reported")
+	}
+	if _, ok := s.State.Record(blockA); !ok {
+		t.Error("the pane of the good session has no record")
 	}
 }
 
@@ -366,14 +380,21 @@ func TestScanKeepsRecordsWhenTheQueryIsNotWhole(t *testing.T) {
 		"report lists no block":      {started: "S1", sessions: map[string]string{"session:1": "ok\n"}},
 		"first scan of a new server": {started: "S1", sessions: map[string]string{"session:1": good}},
 	}
+	wantErr := map[string]string{
+		"ls fails":         "rex ls failed",
+		"do fails":         "session:2: rex do failed",
+		"report cut short": "session:2: pane report cut short",
+		"empty report":     "session:1: pane report cut short",
+	}
 	for name, rex := range cases {
 		t.Run(name, func(t *testing.T) {
 			s := pruneFixture(t, rex)
 			if name == "first scan of a new server" {
 				writeFile(t, filepath.Join(s.State.Dir, "server"), "S0\n1000\n")
 			}
-			if err := s.Scan(); err != nil {
-				t.Fatal(err)
+			err := s.Scan()
+			if want := wantErr[name]; want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+				t.Errorf("err = %v, want %q", err, want)
 			}
 			for _, b := range []string{blockA, blockB, blockC, blockC + ".exited"} {
 				if !exists(filepath.Join(s.State.Dir, b)) {

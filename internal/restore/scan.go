@@ -2,6 +2,8 @@ package restore
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
@@ -70,7 +72,9 @@ type Scanner struct {
 
 // Scan saves the command of each pane that runs an agent, marks the panes
 // whose agent has left, and removes the records of panes the server no
-// longer has. It does nothing when the server does not answer.
+// longer has. It changes nothing when the server does not answer. When a
+// session cannot be read, it records the panes of the others and returns an
+// error that names the session.
 //
 // It removes records only when every session answered with its whole block
 // list, and not in the first scan of a new server, when a restore may still
@@ -78,7 +82,7 @@ type Scanner struct {
 func (s Scanner) Scan() error {
 	started := s.Rex.Started()
 	if started == "" {
-		return nil
+		return errors.New("the Rex server does not answer")
 	}
 	fresh, err := s.State.NoteServer(started, s.Now())
 	if err != nil {
@@ -86,15 +90,18 @@ func (s Scanner) Scan() error {
 	}
 	sessions, err := s.Rex.Sessions()
 	if err != nil {
-		return nil
+		return fmt.Errorf("list the Rex sessions: %w", err)
 	}
 	live := map[string]bool{}
-	complete := len(sessions) > 0
+	var failed []string
 	for _, session := range sessions {
 		out, err := s.Rex.Report(session)
 		lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
-		if err != nil || lines[len(lines)-1] != "ok" {
-			complete = false
+		if err == nil && lines[len(lines)-1] != "ok" {
+			err = errors.New("pane report cut short")
+		}
+		if err != nil {
+			failed = append(failed, fmt.Sprintf("%s: %v", session, err))
 		}
 		for _, line := range lines {
 			if line == "ok" {
@@ -109,7 +116,10 @@ func (s Scanner) Scan() error {
 			}
 		}
 	}
-	if complete && !fresh && len(live) > 0 {
+	if len(failed) > 0 {
+		return errors.New(strings.Join(failed, "; "))
+	}
+	if !fresh && len(live) > 0 {
 		return s.State.Prune(live)
 	}
 	return nil
