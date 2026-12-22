@@ -359,13 +359,44 @@ func remaining(s Scanner) []string {
 
 func TestScanPrunesPanesTheServerNoLongerHas(t *testing.T) {
 	report := line(blockA, "1", "agy", "agy", "agy\x1f--conversation\x1f"+convID) + "block:" + blockB + "\t\t\t\t\nok\n"
-	s := pruneFixture(t, fakeRex{started: "S1", sessions: map[string]string{"session:1": report}})
+	s := pruneFixture(t, fakeRex{started: "1970-01-01T00:00:00Z", sessions: map[string]string{"session:1": report}})
 	if err := s.Scan(); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{blockA, blockB, "notes", "server"}
 	if got := remaining(s); !reflect.DeepEqual(got, want) {
 		t.Errorf("files = %v, want %v", got, want)
+	}
+}
+
+// The watcher scans again seconds after the first scan of a new server, when
+// Rex may still be opening the panes it restores.
+func TestScanKeepsRecordsUntilANewServerHasSettled(t *testing.T) {
+	start := time.Date(2026, 12, 20, 11, 29, 28, 206828000, time.UTC)
+	report := line(blockA, "1", "pi", "pi", "pi\x1f--session\x1fabc") + "ok\n"
+	s := pruneFixture(t, fakeRex{started: start.Format(time.RFC3339Nano), sessions: map[string]string{"session:1": report}})
+	for _, step := range []struct {
+		age  time.Duration
+		kept bool
+	}{{14 * time.Second, true}, {16 * time.Second, true}, {settleTime - time.Second, true}, {settleTime, false}} {
+		s.Now = func() time.Time { return start.Add(step.age) }
+		if err := s.Scan(); err != nil {
+			t.Fatal(err)
+		}
+		if got := exists(filepath.Join(s.State.Dir, blockB)); got != step.kept {
+			t.Errorf("server up for %v: record of an unlisted pane kept = %v, want %v", step.age, got, step.kept)
+		}
+	}
+}
+
+func TestScanKeepsRecordsWhenTheStartTimeIsUnreadable(t *testing.T) {
+	report := line(blockA, "1", "pi", "pi", "pi\x1f--session\x1fabc") + "ok\n"
+	s := pruneFixture(t, fakeRex{started: "S1", sessions: map[string]string{"session:1": report}})
+	if err := s.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(s.State.Dir, blockB)) {
+		t.Error("a record was removed with the server's age unknown")
 	}
 }
 

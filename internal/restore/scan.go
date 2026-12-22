@@ -58,6 +58,10 @@ var shells = map[string]bool{"nu": true, "zsh": true, "bash": true, "fish": true
 // it, so a report would only be marked untrusted until the user adds one.
 var reportable = map[string]bool{"agy": true, "codex": true}
 
+// settleTime is how long after its start a server may still be opening the
+// panes it restores.
+const settleTime = 5 * time.Minute
+
 // Scanner records what runs in every pane of the running server.
 type Scanner struct {
 	Rex    Rex
@@ -77,8 +81,8 @@ type Scanner struct {
 // error that names the session.
 //
 // It removes records only when every session answered with its whole block
-// list, and not in the first scan of a new server, when a restore may still
-// be opening panes.
+// list, and not in the first scan of a new server or before settleTime, when
+// a restore may still be opening panes.
 func (s Scanner) Scan() error {
 	started := s.Rex.Started()
 	if started == "" {
@@ -119,10 +123,17 @@ func (s Scanner) Scan() error {
 	if len(failed) > 0 {
 		return errors.New(strings.Join(failed, "; "))
 	}
-	if !fresh && len(live) > 0 {
+	if !fresh && settled(started, s.Now()) && len(live) > 0 {
 		return s.State.Prune(live)
 	}
 	return nil
+}
+
+// settled reports whether the server started at least settleTime before now.
+// A start time it cannot read counts as recent.
+func settled(started string, now time.Time) bool {
+	at, err := time.Parse(time.RFC3339, started)
+	return err == nil && now.Sub(at) >= settleTime
 }
 
 // pane handles one line of a report, and returns the record name of the
