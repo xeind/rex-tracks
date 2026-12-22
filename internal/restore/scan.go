@@ -2,7 +2,6 @@ package restore
 
 import (
 	"encoding/json"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -169,7 +168,7 @@ func (s Scanner) report(block, pid string, argv []string) error {
 type CLI struct{ Bin string }
 
 func (c CLI) run(args ...string) ([]byte, error) {
-	return exec.Command(c.Bin, append([]string{"--autostart=false"}, args...)...).Output()
+	return output(c.Bin, append([]string{"--autostart=false"}, args...)...)
 }
 
 func (c CLI) Started() string {

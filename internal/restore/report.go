@@ -9,7 +9,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"os"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -64,19 +63,23 @@ func parseTerminal(out string) (tty, token string) {
 // psToken reads the environment of process pid. macOS shows it only for
 // the user's own programs, not for those in /bin or /usr/bin.
 func psToken(pid string) (string, string) {
-	out, err := exec.Command("/bin/ps", "-E", "-ww", "-o", "tty=,command=", "-p", pid).Output()
+	out, err := output("/bin/ps", "-E", "-ww", "-o", "tty=,command=", "-p", pid)
 	if err != nil {
 		return "", ""
 	}
 	return parseTerminal(string(out))
 }
 
+// writeTTY gives up after outsideLimit: a terminal whose output is paused or
+// not read takes no data. O_NONBLOCK is what makes the deadline work.
 func writeTTY(tty, data string) error {
-	f, err := os.OpenFile("/dev/"+tty, os.O_WRONLY|syscall.O_NOCTTY, 0)
+	f, err := os.OpenFile("/dev/"+tty, os.O_WRONLY|syscall.O_NOCTTY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return err
 	}
-	_, err = f.WriteString(data)
+	if err = f.SetWriteDeadline(time.Now().Add(outsideLimit)); err == nil {
+		_, err = f.WriteString(data)
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}

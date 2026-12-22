@@ -3,7 +3,6 @@ package restore
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -32,11 +31,11 @@ type Probes struct {
 func SystemProbes() Probes {
 	return Probes{
 		Lsof: func(pid string) string {
-			out, _ := exec.Command("lsof", "-p", pid).Output() // lsof exits 1 on a partial listing
+			out, _ := output("lsof", "-p", pid) // lsof exits 1 on a partial listing
 			return string(out)
 		},
 		Started: func(pid string) (time.Time, error) {
-			out, err := exec.Command("ps", "-o", "lstart=", "-p", pid).Output()
+			out, err := output("ps", "-o", "lstart=", "-p", pid)
 			if err != nil {
 				return time.Time{}, err
 			}
@@ -45,11 +44,11 @@ func SystemProbes() Probes {
 			return time.ParseInLocation("Mon Jan 2 15:04:05 2006", text, time.Local)
 		},
 		Args: func(pid string) string {
-			out, _ := exec.Command("ps", "-ww", "-o", "args=", "-p", pid).Output()
+			out, _ := output("ps", "-ww", "-o", "args=", "-p", pid)
 			return strings.TrimSpace(string(out))
 		},
 		CursorMeta: func(db string) string {
-			out, _ := exec.Command("sqlite3", "-readonly", db, "SELECT value FROM meta WHERE key = '0'").Output()
+			out, _ := output("sqlite3", "-readonly", db, "SELECT value FROM meta WHERE key = '0'")
 			return strings.TrimSpace(string(out))
 		},
 	}
